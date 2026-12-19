@@ -1,0 +1,17 @@
+**
+!package*.json
+!tsconfig.json
+!apps/
+!apps/playground/
+!apps/playground/**
+!packages/
+!packages/**
+!scripts/
+!scripts/**
+!docker/
+!docker/**
+!build/
+!build/**
+**/node_modules
+**/dist
+**/.env*

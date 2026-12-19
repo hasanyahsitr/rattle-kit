@@ -1,0 +1,24 @@
+name: Check
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      # ShellCheck 0.9 does not detect callbacks registered by EXIT traps.
+      - run: shellcheck -e SC2317 scripts/*.sh docker/*.sh apps/playground/*.sh
+      - run: docker build --check -f docker/Dockerfile .
+      - run: docker build --check -f apps/playground/Dockerfile .
+      - run: docker build -t playground:test -f apps/playground/Dockerfile .
+      - run: npx --offline rust2rattle examples/add.rs --dry-run

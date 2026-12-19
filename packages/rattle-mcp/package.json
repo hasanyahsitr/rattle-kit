@@ -1,0 +1,26 @@
+{
+  "name": "rattle-mcp",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "rattle-mcp": "bin.js"
+  },
+  "files": [
+    "bin.js",
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hasanyahsitr/rattle-kit.git",
+    "directory": "packages/rattle-mcp"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "express": "^5.1.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,2 @@
+self : {A : Type 0} → (x : A) → Id A x x
+self x = refl

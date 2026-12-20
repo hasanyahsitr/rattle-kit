@@ -12,6 +12,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { samples } from '../apps/playground/src/samples.ts'
+import { parseRust } from '../apps/playground/src/arithmetic.ts'
 
 const image = process.env.RATTLE_IMAGE || 'ghcr.io/hasanyahsitr/rattle-box:latest'
 const math = samples[1]!.code
@@ -92,6 +93,19 @@ test('Rattle emits a nonempty object, rejects invalid syntax and detects false p
   const bad = sandbox('verify', invalid)
   assert.equal(bad.status, 1, bad.output)
   assert.match(bad.output, /theorem/)
+})
+test('public arithmetic templates verify against the real Rattle and AnTT binaries', () => {
+  for (const rust of [
+    'fn increase(count: u8) -> u8 { count + 1 }',
+    'fn deduct(balance: u32, fee: u32) -> u32 { balance - fee }',
+    'fn square(x: u16) -> u16 { x * x }',
+  ]) {
+    const parsed = parseRust(rust, false)
+    assert.ok(parsed.code)
+    const result = sandbox('verify', parsed.code)
+    assert.equal(result.status, 0, result.output)
+    assert.match(result.output, /contracts[\s\S]*theorem[\s\S]*typing/)
+  }
 })
 test('CLI verifies the offline Rust translation using both real compiler passes', async (t) => {
   const dir = await workspace(t)

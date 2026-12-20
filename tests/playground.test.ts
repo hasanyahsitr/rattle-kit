@@ -2,8 +2,22 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { api } from '../apps/playground/api.ts'
-import { trustedExample } from '../apps/playground/public-demo.ts'
+import { publicArithmetic, trustedExample } from '../apps/playground/public-demo.ts'
+import { parseRust, renderArithmetic } from '../apps/playground/src/arithmetic.ts'
 import { samples } from '../apps/playground/src/samples.ts'
+import { labels, errorText, readProof, explore } from '../apps/playground/src/session.ts'
+
+test('interactive examples include the last legal input and first excluded input', () => {
+  for (const [example, last, value] of [
+    [0, 4, 21],
+    [1, 1, 4294967295],
+    [2, 1, 65534],
+  ] as const) {
+    assert.equal(explore(example, last).valid, true)
+    assert.equal(explore(example, last).result, value)
+    assert.equal(explore(example, last + 1).valid, false)
+  }
+})
 import { deterministic } from '../packages/core/convert.ts'
 import { report } from '../packages/core/runner.ts'
 import { readFile } from 'node:fs/promises'
@@ -30,7 +44,7 @@ async function service(t: TestContext, limit = 10) {
       body: JSON.stringify(body),
     })
 }
-test('public deployment only accepts the three bundled examples', async (t) => {
+test('public verification accepts raw source only for the three bundled examples', async (t) => {
   const old = process.env.RATTLE_PUBLIC_DEMO
   process.env.RATTLE_PUBLIC_DEMO = '1'
   t.after(() => {
@@ -43,6 +57,89 @@ test('public deployment only accepts the three bundled examples', async (t) => {
     for (const input of [{ code: code + '!' }, { code, specs: 'x' }, { code, proofs: 'x' }])
       assert.equal((await post(input)).status, 403)
   }
+})
+test('Rust input becomes a bounded arithmetic request with no user identifiers', () => {
+  for (const [rust, condition] of [
+    ['fn increase(private_name:u8) -> u8 { private_name + 1 }', 'a + 1 < 2 ^ 8'],
+    ['pub fn cost(n:u32, price:u32) -> u32 { return price * n; }', 'a * b < 2 ^ 32'],
+    ['fn change(paid:u16, cost:u16)->u16{paid-cost}', 'b ≤ a'],
+    ['fn remaining(n:u8)->u8{255 - n}', 'a ≤ 255'],
+    ['fn scale(n:u8)->u8{2*n}', '2 * a < 2 ^ 8'],
+    [samples[2]!.code, 'a + a < 2 ^ 16'],
+  ] as const) {
+    const { arithmetic, code } = parseRust(rust, false)
+    const safe = publicArithmetic({ arithmetic })
+    assert.ok(safe)
+    assert.equal(renderArithmetic(safe.arithmetic), code)
+    assert.ok(code)
+    assert.ok(code.includes(condition))
+    assert.ok(!JSON.stringify(safe).includes('private_name'))
+    assert.equal(trustedExample({ code, specs: '', proofs: '' }), undefined)
+  }
+  assert.match(parseRust(samples[2]!.code, true).pre!, /32767/)
+})
+test('boundary inputs match the selected operation, width and parameter order', () => {
+  for (const [rust, valid, invalid] of [
+    [samples[2]!.code, 'double(32767)', 'double(32768)'],
+    ['fn inc(x:u8)->u8{x+1}', 'inc(254)', 'inc(255)'],
+    ['fn sub(x:u16,y:u16)->u16{y-x}', 'sub(1, 1)', 'sub(1, 0)'],
+    ['fn square(x:u32)->u32{x*x}', 'square(65535)', 'square(65536)'],
+  ] as const) {
+    assert.deepEqual(
+      parseRust(rust, true).cases?.map((c) => [c.call, c.valid]),
+      [
+        [valid, true],
+        [invalid, false],
+      ],
+    )
+  }
+  assert.ok(parseRust('fn zero(x:u32)->u32{x-x}', true).cases?.every((c) => c.valid))
+})
+test('unsupported Rust never produces a proof request', () => {
+  for (const rust of [
+    'fn f(x:u8)->u8{x+x;}',
+    'fn f(x:u8)->u8{ x + 256 }',
+    'fn f(x:i32)->i32{x+1}',
+    'fn f(x:u8)->u16{x+1}',
+    'fn f(x:u8)->u8{x + y}',
+    'fn f(x:u8)->u8{x+1+2}',
+    'fn f(x:u8)->u8{if x>2{x}else{0}}',
+    'fn f(x:u8)->u8{1+2}',
+    'fn f(x:u8,x:u8)->u8{x+x}',
+    'fn f(x:u8)->u8{x+1} fn g(y:u8)->u8{y+1}',
+    'fn f(x:u8)->u8{x*1}' + ' '.repeat(2049),
+  ]) {
+    const input = parseRust(rust, true)
+    assert.ok(input.error)
+    assert.equal(input.arithmetic, undefined)
+  }
+})
+test('public arithmetic endpoint rejects malformed operations, arbitrary modules and mixed requests', async (t) => {
+  const old = process.env.RATTLE_PUBLIC_DEMO
+  process.env.RATTLE_PUBLIC_DEMO = '1'
+  t.after(() => {
+    if (old === undefined) delete process.env.RATTLE_PUBLIC_DEMO
+    else process.env.RATTLE_PUBLIC_DEMO = old
+  })
+  const post = await service(t, 20)
+  const base = { width: 8, left: 'a', op: '+', right: 1 }
+  for (const fields of [
+    { left: 'name' },
+    { width: 64 },
+    { op: '/' },
+    { right: 'x + x' },
+    { right: 256 },
+    { right: -1 },
+    { right: 0.1 },
+    { left: 8 },
+    { proofs: 'x' },
+  ]) {
+    const body = { arithmetic: { ...base, ...fields } }
+    assert.equal(publicArithmetic(body), undefined)
+    assert.equal((await post(body)).status, 400)
+  }
+  for (const extra of [{ code: 'x' }, { proofs: 'x' }, { specs: 'x' }])
+    assert.equal((await post({ arithmetic: base, ...extra })).status, 400)
 })
 test('verify returns line diagnostics and service failures', async (t) => {
   const post = await service(t)
@@ -60,6 +157,53 @@ test('verify streams ordered progress and a final report', async (t) => {
   assert.equal(events[0].step, 'validated')
   assert.equal(events[1].output, '[kit] theorem')
   assert.equal(events[2].result.ok, true)
+})
+test('playground reads split UTF-8 and stage markers without a trailing newline', async () => {
+  const result = { ok: true, kind: 'success', output: 'İspat' }
+  const bytes = new TextEncoder().encode(
+    [
+      { step: 'validated' },
+      { output: 'İspat [kit] the' },
+      { output: 'orem' },
+      { output: '[kit] typing' },
+      { result },
+    ]
+      .map((event) => JSON.stringify(event))
+      .join('\n'),
+  )
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    },
+  })
+  const stages: number[] = []
+  let log = ''
+  assert.deepEqual(
+    await readProof(stream, (stage, text) => {
+      stages.push(stage)
+      log = text
+    }),
+    result,
+  )
+  assert.deepEqual(stages, [1, 1, 2, 3, 3])
+  assert.equal(log, 'İspat [kit] theorem[kit] typing')
+})
+test('playground never treats a truncated response as a proof', async () => {
+  const body = new Response('{"step":"validated"}\n').body!
+  await assert.rejects(
+    readProof(body, () => {}),
+    /Incomplete stream/,
+  )
+})
+test('both languages describe all examples, proof steps and public demo limits', () => {
+  for (const tr of [true, false]) {
+    assert.equal(labels(tr).samples.length, samples.length)
+    assert.equal(labels(tr).stages.length, 4)
+    assert.match(errorText(403, false, tr), tr ? /hazır örnek/ : /bundled example/)
+    assert.match(errorText(413, false, tr), /32 KiB/)
+    assert.match(errorText(429, false, tr), tr ? /tekrar/ : /try again/)
+  }
 })
 test('rejects unknown fields and enforces UTF-8 byte limit', async (t) => {
   const post = await service(t)

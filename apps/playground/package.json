@@ -8,6 +8,8 @@
   },
   "private": true,
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "express": "^5.1.0",
     "express-rate-limit": "^8.2.0",
     "lucide-react": "^0.562.0",

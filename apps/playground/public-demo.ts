@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { renderArithmetic } from './src/arithmetic.ts'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,7 +9,34 @@ import type { Source } from '../../packages/core/crate.ts'
 import { report, type Run } from '../../packages/core/runner.ts'
 import { samples } from './src/samples.ts'
 
-// Only server-owned strings can reach the unauthenticated demonstration.
+// No caller-supplied source, names, contracts or proofs are passed to the public runner.
+const scalar = z.number().int().nonnegative().max(4294967295)
+const request = z
+  .object({
+    arithmetic: z
+      .object({
+        width: z.union([z.literal(8), z.literal(16), z.literal(32)]),
+        op: z.enum(['+', '-', '*']),
+        left: z.union([z.literal('a'), scalar]),
+        right: z.union([z.enum(['a', 'b']), scalar]),
+      })
+      .strict(),
+  })
+  .strict()
+export function publicArithmetic(input: unknown) {
+  const parsed = request.safeParse(input)
+  if (!parsed.success) return
+  const { left, right, width } = parsed.data.arithmetic
+  if (left !== 'a' && right !== 'a') return
+  if ([left, right].some((x) => typeof x === 'number' && x >= 2 ** width)) return
+  return parsed.data
+}
+export function runArithmetic(input: unknown, onData?: Parameters<Run>[2]) {
+  const checked = publicArithmetic(input)
+  if (!checked) throw Error('Invalid arithmetic')
+  return prove(renderArithmetic(checked.arithmetic), onData)
+}
+
 const examples = [samples[0]!.code, samples[1]!.code, deterministic(samples[2]!.code).code]
 export function trustedExample(input: Source) {
   if (input.proofs || input.specs) return undefined
@@ -17,6 +46,9 @@ export function trustedExample(input: Source) {
 export const runExample: Run = async (mode, source, onData) => {
   const code = trustedExample(source)
   if (mode !== 'verify' || !code) throw Error('Örnek bulunamadı.')
+  return prove(code, onData)
+}
+async function prove(code: string, onData?: Parameters<Run>[2]) {
   const dir = await mkdtemp(join(tmpdir(), 'proof-'))
   try {
     const child = spawn('timeout', ['-k', '1s', '10s', '/usr/local/bin/kit-run', 'verify'], {
@@ -36,7 +68,7 @@ export const runExample: Run = async (mode, source, onData) => {
       child.on('close', (status) => resolve(status ?? 124))
     })
     child.stdin.end(Buffer.from(code).toString('base64') + '\n\n\n')
-    return report(mode, await result, output)
+    return report('verify', await result, output)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

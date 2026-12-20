@@ -2,9 +2,21 @@
 
 Run **Rattle and AnTT** from a prebuilt Linux image, check a proof from your editor, or scan a Rust crate to see which functions the offline translator can handle.
 
-[Try three proofs in the browser](https://rattle.hasanyahsi.com) · [Docker image](https://github.com/users/hasanyahsitr/packages/container/package/rattle-box) · [Rust scanner](https://www.npmjs.com/package/rust2rattle) · [MCP server](https://www.npmjs.com/package/rattle-mcp) · [Test results](https://github.com/hasanyahsitr/rattle-kit/actions/workflows/check.yml)
+[Check a Rust function in the browser](https://rattle.hasanyahsi.com) · [Docker image](https://github.com/users/hasanyahsitr/packages/container/package/rattle-box) · [Rust scanner](https://www.npmjs.com/package/rust2rattle) · [MCP server](https://www.npmjs.com/package/rattle-mcp) · [Test results](https://github.com/hasanyahsitr/rattle-kit/actions/workflows/check.yml)
 
-> **Research use only.** This independent project packages [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream has not audited the toolchain for security. Use trusted inputs on a disposable machine and read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). The public playground checks only server-owned copies of three examples.
+> **Research use only.** This independent project packages [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream has not audited the toolchain for security. Use trusted inputs on a disposable machine and read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). The public playground checks bundled examples and server-generated arithmetic contracts.
+
+## Try your own Rust function
+
+Paste this into [Your Rust code](https://rattle.hasanyahsi.com/?lang=en) and click **Verify contract with AnTT**.
+
+```rust
+fn increase(count: u8) -> u8 { count + 1 }
+```
+
+At 254 the result is 255. At 255 the sum exceeds the range of a `u8`. The editor shows those examples immediately. AnTT checks that the generated Rattle function returns the exact sum for **every** input satisfying `count + 1 < 256`. A green result applies to that contract. It does not establish Rust compilation, translation equivalence or safety for callers that violate the precondition.
+
+The public editor handles a single function with one or two parameters, all used, one shared type (`u8`, `u16`, `u32`) and one `+`, `-` or `*`. In-range decimal literals are allowed. Parsing occurs in the browser. Function and variable names stay local, but the operation, width and operands (including constants) go to the server when you verify. Keep private inputs local.
 
 ## What can it verify today?
 
@@ -181,7 +193,7 @@ bash scripts/run-sandbox.sh antt < examples/Lib.antt
 
 Each invocation gets a non-root container with no network, no host mounts, a read-only root filesystem, a 512 MiB temporary filesystem, no Linux capabilities, two CPUs, 4 GiB memory, 64 PIDs and a ten-second timeout. The strict limits can reject valid programs. Upstream recommends 16 GiB for general use. Sandbox limits cannot remove known holes in the compiler or checker.
 
-`apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. The private Cloud Run configuration forwards verification to a trusted HTTPS Docker worker using a server-side secret. The public deployment runs only the three bundled examples. Never expose the Docker socket or run a public service accepting arbitrary code.
+`apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. The private Cloud Run configuration forwards verification to a trusted HTTPS Docker worker using a server-side secret. The public deployment accepts raw source only for three exact, server-owned examples. Its Rust editor sends a structured arithmetic request to the same endpoint. The server validates the width, operation and operands, then constructs a fresh Rattle module with fixed identifiers. Extra fields and user-written proofs are rejected. Never expose the Docker socket or run a public service accepting arbitrary code.
 
 ## Feedback
 

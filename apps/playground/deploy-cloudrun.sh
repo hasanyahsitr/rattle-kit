@@ -10,7 +10,7 @@ image="$repo/playground:$(date -u +%Y%m%d%H%M%S)"
 [[ $RATTLE_WORKER_URL =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$ ]] || exit 64
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-tar cf - package*.json tsconfig.json packages/core/*.ts packages/{rust2rattle,rattle-mcp}/{*.ts,*.js,package.json} scripts/*.{mjs,sh} apps/playground/{*.ts,*.js,*.html,package.json,src} | tar xf - -C "$tmp"
+tar cf - package*.json tsconfig.json packages/core/*.ts packages/{rust2rattle,rattle-mcp}/{*.ts,*.js,package.json} scripts/*.{mjs,sh} apps/playground/{*.ts,*.js,*.html,package.json,src,public} | tar xf - -C "$tmp"
 cp apps/playground/Dockerfile .dockerignore "$tmp/"
 printf '%s\n' '**/node_modules' '**/dist' '**/.env*' >"$tmp/.gcloudignore"
 gcloud builds submit "$tmp" --tag="$image" --project="$project" --region="$region"

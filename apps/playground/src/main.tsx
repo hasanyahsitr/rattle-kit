@@ -1,379 +1,548 @@
-import { Fragment, useRef, useState } from 'react'
+import { parseRust } from './arithmetic'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  ArrowUpRight,
   BookOpen,
   Check,
-  ChevronDown,
-  ChevronRight,
-  ChevronsLeftRight,
-  Circle,
   CircleAlert,
-  Copy,
-  FileCode2,
-  Layers3,
+  CodeXml,
+  Cpu,
+  Github,
+  HardDrive,
   LoaderCircle,
   Play,
-  RotateCcw,
-  ShieldCheck,
   SquareTerminal,
-  XCircle,
+  Timer,
+  X,
 } from 'lucide-react'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/jetbrains-mono'
 import './style.css'
-
 import { samples } from './samples'
+import { CopyButton, Editor } from './Editor'
+import { Boundary } from './Boundary'
+import { getLang, labels, readProof, publicDemo, repo, errorText, type Status } from './session'
 
-const files = ['src/lib.rt', 'specs/Lib.antt', 'proofs/Lib.antt', 'input.rs']
+const guide = 'https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md'
+const setup = 'docker pull ghcr.io/hasanyahsitr/rattle-box:latest'
+const mac = /Mac|iPad|iPhone/.test(navigator.platform)
 function initial(i: number) {
   return [i === 2 ? '' : samples[i]!.code, '', '', samples[2]!.code]
 }
-function highlight(code: string) {
-  return code
-    .split(
-      /(\/\/[^\n]*|-- [^\n]*|#\[.+?\]|\b(?:fn|pub|requires|ensures|let|if|else|use|from|return|usize|u\d+|Vec|result|length|get_or|\d+)\b|[a-zA-Z_]\w*(?=\())/g,
-    )
-    .map((v, i) =>
-      i % 2 === 0 ? (
-        v
-      ) : (
-        <span
-          key={i}
-          className={
-            /^(\/\/|--)/.test(v)
-              ? 'comment'
-              : /^(#|requires|ensures)/.test(v)
-                ? 'accent'
-                : /^(\d|u\d|usize|Vec)/.test(v)
-                  ? 'type'
-                  : /^(fn|pub|let|return|if|else|from|use)$/.test(v)
-                    ? 'keyword'
-                    : 'fn'
-          }
-        >
-          {v}
-        </span>
-      ),
-    )
-}
 function App() {
-  const [sample, choose] = useState(0)
-  const [docs, setDocs] = useState(initial(0))
-  const [tab, open] = useState(0)
+  const [lang, setLang] = useState(getLang)
+  const tr = lang === 'tr'
+  const t = (en: string, tu: string) => (tr ? tu : en)
+  const l = labels(tr)
+  const [sample, choose] = useState(publicDemo ? 2 : 0)
+  const [draft, setDraft] = useState(samples[2]!.code)
+  const [tab, open] = useState(publicDemo ? 3 : 0)
+  const [localDocs, setDocs] = useState(initial(publicDemo ? 2 : 0))
+  const [line, focusLine] = useState<number>()
   const [log, print] = useState('')
-  const [state, setState] = useState<'idle' | 'running' | 'success' | 'failure' | 'converted'>(
-    'idle',
-  )
+  const [state, setState] = useState<Status>('idle')
   const [stage, step] = useState(0)
-  const [copied, copy] = useState(false)
-  const editor = useRef<HTMLTextAreaElement>(null)
-  const layer = useRef<HTMLPreElement>(null)
-  const lines = useRef<HTMLDivElement>(null)
+  const [duration, time] = useState<number>()
+  const [converted, fromRust] = useState(false)
+  const [custom, customize] = useState(false)
+  const help = useRef<HTMLDialogElement>(null)
   const output = useRef<HTMLPreElement>(null)
+  const submit = useRef<HTMLButtonElement>(null)
   const busy = state === 'running'
-  const code = docs[tab]!
+  const interactive = publicDemo && sample === 2
+  const parsed = interactive ? parseRust(draft, tr) : undefined
+  const docs = interactive ? [parsed?.code ?? '', '', '', draft] : localDocs
+  const rust = tab === 3 && !publicDemo
+  const cannotRun = busy || !(rust ? docs[3] : docs[0])?.trim()
+  const example = rust || converted ? 2 : sample
+  const current = l.samples[example]!
+  const edited = interactive
+    ? draft !== samples[2]!.code
+    : rust
+      ? docs[3] !== samples[2]!.code
+      : custom
+  const message = rust
+    ? t('Ready to convert input.rs', 'input.rs dönüşüme hazır')
+    : parsed?.error
+      ? t('Waiting for a supported function', 'Uygun bir fonksiyon bekleniyor')
+      : t('Ready to verify src/lib.rt', 'src/lib.rt doğrulamaya hazır')
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.title = l.title + ' · rattle-kit'
+  }, [lang, l.title])
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !help.current?.open) {
+        e.preventDefault()
+        submit.current?.click()
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+  useEffect(() => {
+    if (output.current) output.current.scrollTop = output.current.scrollHeight
+  }, [log])
   function clear() {
+    focusLine(undefined)
     print('')
-    setState('idle')
     step(0)
+    time(undefined)
+    setState('idle')
   }
   function reset(i: number) {
     choose(i)
     open(i === 2 ? 3 : 0)
     setDocs(initial(i))
+    customize(false)
+    fromRust(false)
     clear()
   }
-  function show(text: string) {
-    print(text)
-    requestAnimationFrame(() => {
-      if (output.current) output.current.scrollTop = output.current.scrollHeight
-    })
+  function change(code: string) {
+    const next = docs.map((s, i) => (tab === i ? code : s))
+    if (interactive) {
+      setDraft(code)
+      clear()
+      return
+    }
+    setDocs(next)
+    if (tab !== 3) customize(true)
+    clear()
   }
-  async function action(convert = false) {
-    if (busy) return
-    if (convert && tab !== 3) {
-      open(3)
-      clear()
-      return
-    }
-    if (!convert && tab === 3) {
-      open(0)
-      clear()
-      return
-    }
+  async function action() {
+    if (cannotRun) return
     setState('running')
     step(0)
+    time(undefined)
     print('')
+    const start = performance.now()
     try {
-      const res = await fetch(convert ? '/api/convert' : '/api/verify', {
+      const res = await fetch(rust ? '/api/convert' : '/api/verify', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          accept: convert ? 'application/json' : 'application/x-ndjson',
+          accept: rust ? 'application/json' : 'application/x-ndjson',
         },
         body: JSON.stringify(
-          convert ? { code } : { code: docs[0], specs: docs[1], proofs: docs[2] },
+          parsed?.arithmetic
+            ? { arithmetic: parsed.arithmetic }
+            : rust
+              ? { code: docs[3] }
+              : { code: docs[0], specs: docs[1], proofs: docs[2] },
         ),
+        signal: AbortSignal.timeout(45000),
       })
-      if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || 'HTTP ' + res.status)
-      if (convert) {
-        const src = await res.json()
-        setDocs([src.code, src.specs, src.proofs, docs[3]!])
-        open(0)
-        show('Rust → src/lib.rt\nKontrat taslağı hazır. İspat henüz çalıştırılmadı.')
-        setState('converted')
+      if (!res.ok) {
+        setState('failure')
+        print(errorText(res.status, rust, tr))
         return
       }
-      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
-      let pending = '',
-        text = ''
-      while (true) {
-        const chunk = await reader.read()
-        if (chunk.done) break
-        pending += chunk.value
-        const units = pending.split('\n')
-        pending = units.pop()!
-        for (const line of units) {
-          const event = JSON.parse(line)
-          if (event.step) step(1)
-          if (event.output) {
-            text += event.output
-            show(text)
-            if (text.includes('[kit] theorem')) step(2)
-            if (text.includes('[kit] typing')) step(3)
-          }
-          if (event.result) {
-            const { ok, output, kind } = event.result
-            if (ok) step(4)
-            setState(ok ? 'success' : 'failure')
-            show(
-              [
-                output,
-                ok
-                  ? 'İspat kontrolü geçti.'
-                  : kind === 'timeout'
-                    ? '10 saniyelik süre doldu.'
-                    : kind === 'resource'
-                      ? 'Kaynak sınırı aşıldı.'
-                      : 'Doğrulama tamamlanamadı.',
-              ].join('\n'),
-            )
-            return
-          }
-        }
+      if (rust) {
+        const src = await res.json()
+        setDocs([src.code, src.specs, src.proofs, docs[3]!])
+        fromRust(true)
+        customize(docs[3] !== samples[2]!.code)
+        open(0)
+        setState('converted')
+        print(
+          t(
+            'Created src/lib.rt. Review the contract before verification.',
+            'src/lib.rt oluşturuldu. Doğrulamadan önce kontratı inceleyin.',
+          ),
+        )
+        return
       }
-      throw Error('Çalıştırıcı bağlantısı kesildi.')
-    } catch (e) {
+      const result = await readProof(res.body!, (progress, output) => {
+        step(progress)
+        print(output)
+      })
+      if (result.ok) step(4)
+      setState(result.ok ? 'success' : 'failure')
+      const outcome = result.ok
+        ? t(
+            'AnTT proved the Rattle contract for all inputs satisfying requires.',
+            'AnTT, önkoşulu sağlayan tüm girdiler için Rattle kontratını doğruladı.',
+          )
+        : result.kind === 'timeout'
+          ? t('The 10-second limit was reached.', '10 saniyelik süre doldu.')
+          : result.kind === 'resource'
+            ? t('Resource limit exceeded.', 'Kaynak sınırı aşıldı.')
+            : t('Verification failed.', 'Doğrulama tamamlanamadı.')
+      print([result.output.trim(), outcome].filter(Boolean).join('\n'))
+    } catch {
       setState('failure')
-      show((e as Error).message)
+      print(t('Connection interrupted. Please retry.', 'Bağlantı kesildi. Tekrar deneyin.'))
+    } finally {
+      time((performance.now() - start) / 1000)
     }
   }
+  const names = rust ? [t('Source', 'Kaynak'), t('Convert', 'Dönüşüm')] : l.stages
+  const launchLabel = busy
+    ? rust
+      ? t('Converting…', 'Dönüştürülüyor…')
+      : t('Verifying…', 'Doğrulanıyor…')
+    : rust
+      ? l.convert
+      : interactive
+        ? t('Verify contract with AnTT', 'Kontratı AnTT ile doğrula')
+        : l.action
+  const subject = rust
+    ? t('Rust conversion', 'Rust dönüşümü')
+    : state === 'success'
+      ? t('Verified contract', 'Doğrulanan kontrat')
+      : t('What will be proved?', 'Ne kanıtlanacak?')
   return (
     <>
       <header>
-        <div className="wrap flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Layers3 size={26} className="accent" />
-            <strong className="text-lg tracking-tight">rattle-kit</strong>
-            <span className="divider">/</span>
-            <span className="muted">Playground</span>
+        <div className="wrap bar">
+          <div className="brand">
+            <img src="/mark.svg" width="31" height="31" alt="" />
+            rattle-kit <span>/</span>
+            <span>Playground</span>
           </div>
-          <a
-            href="https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-2"
-          >
-            <BookOpen size={16} />
-            Dil rehberi ↗
-          </a>
+          <div className="links">
+            <a
+              href={guide}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t('Language guide', 'Dil rehberi')}
+            >
+              <BookOpen size={17} />
+              <span>{t('Docs', 'Rehber')}</span>
+            </a>
+            <a href={repo} target="_blank" rel="noreferrer" aria-label="GitHub">
+              <Github size={17} />
+              <span>GitHub</span>
+              <ArrowUpRight className="external" size={14} />
+            </a>
+            <div className="locale">
+              {(['en', 'tr'] as const).map((v) => (
+                <button
+                  key={v}
+                  aria-label={v === 'tr' ? 'Türkçe' : 'English'}
+                  aria-pressed={lang === v}
+                  disabled={busy}
+                  onClick={() => {
+                    if (v === lang) return
+                    setLang(v)
+                    if (state === 'converted' || state === 'failure' || state === 'success') clear()
+                    try {
+                      localStorage.setItem('rk-language', v)
+                    } catch {
+                      /* Storage is optional. */
+                    }
+                    const url = new URL(location.href)
+                    url.searchParams.set('lang', v)
+                    history.replaceState(null, '', url)
+                  }}
+                >
+                  {v.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </header>
       <main className="wrap">
-        <div className="intro flex items-end justify-between gap-4 flex-wrap">
+        <div className="examples" role="group" aria-label={t('Examples', 'Örnekler')}>
+          {(publicDemo ? [2, 0, 1] : [0, 1, 2]).map((i, pos) => (
+            <button
+              key={i}
+              disabled={busy}
+              aria-pressed={sample === i}
+              onClick={() => {
+                if (i !== sample) reset(i)
+              }}
+            >
+              <span>0{pos + 1}</span>
+              {publicDemo && i === 2 ? t('Your Rust code', 'Rust kodunuz') : l.samples[i]!.name}
+            </button>
+          ))}
+          <button className="inline" onClick={() => help.current?.showModal()}>
+            {t('Run locally', 'Yerelde çalıştır')} <ArrowUpRight size={15} />
+          </button>
+        </div>
+        <section className="overview">
           <div>
-            <h1>İspat laboratuvarı</h1>
-            <p className="muted">
-              {import.meta.env.VITE_PUBLIC_DEMO === '1'
-                ? 'Canlı demoda üç hazır örneği doğrulayabilirsiniz. Kendi kodunuz için yerel rattle-box kullanın.'
-                : 'Kontratları düzenleyin ve AnTT ile doğrulayın.'}
+            <h1>
+              {interactive
+                ? t('Check Rust arithmetic for overflow', 'Rust’ta tamsayı taşmasını kontrol edin')
+                : edited
+                  ? t('Your code', 'Kendi kodunuz')
+                  : current.question}
+            </h1>
+            <p>
+              {interactive
+                ? t(
+                    'Paste a function with one +, − or * on u8, u16 or u32. See which inputs are safe and verify the generated Rattle contract with AnTT.',
+                    'Tek işlemli (+, −, *) bir u8, u16 veya u32 fonksiyonu yapıştırın. Güvenli girdi koşulunu görün ve üretilen Rattle kontratını AnTT ile doğrulayın.',
+                  )
+                : edited
+                  ? t(
+                      'Review the contract before verification.',
+                      'Doğrulamadan önce kontratı inceleyin.',
+                    )
+                  : current.hint}
             </p>
           </div>
-          <div className="target">
-            <span>HEDEF</span> x86-64 linux <span>·</span> 4 GiB <span>·</span> 10 sn
-          </div>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)]">
-          <section className="panel flex flex-col min-w-0">
-            <div className="tools flex items-center gap-2">
-              <FileCode2 size={18} className="muted" />
-              <label className="relative flex-1 min-w-0">
-                <select
-                  aria-label="Örnek seç"
-                  value={sample}
-                  disabled={busy}
-                  onChange={(e) => reset(Number(e.target.value))}
-                >
-                  {samples.map((s, i) => (
-                    <option key={i} value={i}>
-                      {s.title}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="arrow" size={16} />
-              </label>
-              <button
-                aria-label="Örneği sıfırla"
-                title="Sıfırla"
-                disabled={busy}
-                onClick={() => reset(sample)}
-              >
-                <RotateCcw size={16} />
-              </button>
-              <button
-                aria-label="Kodu kopyala"
-                title="Kopyala"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(code)
-                  copy(true)
-                  setTimeout(() => copy(false), 1400)
-                }}
-              >
-                {copied ? <Check size={16} /> : <Copy size={16} />}
-              </button>
-            </div>
-            <nav className="flex overflow-auto">
-              {files.map((f, i) => (
-                <button
-                  key={f}
-                  disabled={busy}
-                  className={tab === i ? 'selected' : ''}
-                  onClick={() => open(i)}
-                >
-                  {f}
-                </button>
-              ))}
-            </nav>
-            <div className="editor">
-              <div className="numbers" ref={lines}>
-                {code.split('\n').map((_, i) => (
-                  <div key={i}>{i + 1}</div>
-                ))}
-              </div>
-              <pre aria-hidden ref={layer}>
-                {highlight(code)}
-                {'\n'}
-              </pre>
-              <textarea
-                aria-label={files[tab]}
-                key={tab}
-                ref={editor}
-                wrap="off"
-                spellCheck={false}
-                readOnly={busy}
-                value={code}
-                placeholder={
-                  tab === 0
-                    ? 'Rattle kodunu buraya yazın'
-                    : tab === 3
-                      ? 'Rust fonksiyonu'
-                      : 'İsteğe bağlı AnTT modülü'
-                }
-                onScroll={(e) => {
-                  const t = e.currentTarget
-                  layer.current!.scrollTop = lines.current!.scrollTop = t.scrollTop
-                  layer.current!.scrollLeft = t.scrollLeft
-                }}
-                onChange={(e) => {
-                  setDocs(docs.map((d, i) => (i === tab ? e.target.value : d)))
-                  clear()
-                }}
-              />
-            </div>
-            <footer className="flex justify-between">
-              <span>{tab === 3 ? 'Rust' : tab === 0 ? 'Rattle' : 'AnTT'}</span>
-              <span>{code.split('\n').length} satır · UTF-8</span>
-            </footer>
-          </section>
-          <section className="panel right min-w-0">
-            <div className="buttons grid gap-2">
-              <button
-                className="primary"
-                disabled={busy || !docs[0] || tab === 3}
-                onClick={() => action()}
-              >
-                <Play fill="currentColor" size={15} /> Verify Proof (AnTT)
-              </button>
-              <button
-                className="secondary"
-                title="Rust sekmesini açın ve dönüştürün"
-                disabled={busy}
-                onClick={() => action(true)}
-              >
-                <ChevronsLeftRight size={19} /> Convert from Rust
-              </button>
-              {tab === 3 && (
-                <p className="hint">Dönüşüm, Rattle ve AnTT sekmelerinin içeriğini değiştirir.</p>
-              )}
-            </div>
-            <div className="pipeline">
-              <h2>
-                <ShieldCheck size={17} /> Doğrulama adımları
-              </h2>
-              {['Kaynak kontrolü', 'Kontratlar', 'AnTT ispatı', 'Tip denetimi'].map((name, i) => {
-                const done = i < stage,
-                  error = state === 'failure' && i === stage,
-                  active = busy && i === stage
-                const Icon = done ? Check : error ? XCircle : active ? LoaderCircle : Circle
-                return (
-                  <Fragment key={i}>
-                    <div
-                      className={
-                        'row ' + (done ? 'ok' : error ? 'bad' : active ? 'accent' : 'muted')
-                      }
-                    >
-                      <Icon size={15} className={active ? 'animate-spin' : ''} />
-                      {name}
-                      <small>
-                        {done ? 'Geçti' : error ? 'Durdu' : active ? 'Sürüyor' : 'Bekliyor'}
-                      </small>
+          {interactive
+            ? parsed?.cases && (
+                <div className="cases">
+                  <div>{t('Example inputs', 'Örnek girdiler')}</div>
+                  {parsed.cases.map((item) => (
+                    <div key={item.call} className={item.valid ? 'ok' : 'bad'}>
+                      <code title={item.call}>{item.call}</code>
+                      <span>→</span>
+                      <strong>{item.valid ? item.value : t('overflow', 'taşma')}</strong>
                     </div>
-                  </Fragment>
-                )
-              })}
-            </div>
-            <h2 className="terminal">
-              <SquareTerminal size={17} /> Çıktı{' '}
-              <span
-                className={
-                  'badge ' + (state === 'success' ? 'ok' : state === 'failure' ? 'bad' : '')
-                }
-              >
-                {
-                  {
-                    idle: 'Hazır',
-                    running: 'Çalışıyor',
-                    success: 'Geçti',
-                    failure: 'Hata',
-                    converted: 'Taslak',
-                  }[state]
-                }
-              </span>
-            </h2>
-            <pre className="log" ref={output} aria-live="polite">
-              {log || (
-                <span className="muted">
-                  <ChevronRight size={15} className="inline accent" />{' '}
-                  {busy ? 'Yanıt bekleniyor…' : 'Derleyici çıktısı burada görünecek.'}
+                  ))}
+                </div>
+              )
+            : !edited && <Boundary key={example} example={example} tr={tr} />}
+        </section>
+        <div className="desk">
+          <Editor
+            tr={tr}
+            docs={docs}
+            line={tab === 0 ? line : undefined}
+            tab={tab}
+            open={(i) => {
+              if (i !== tab) {
+                focusLine(undefined)
+                if (!interactive && (i === 3 || tab === 3)) clear()
+                open(i)
+              }
+            }}
+            sample={sample}
+            busy={busy}
+            reset={() => {
+              if (interactive) setDraft(samples[2]!.code)
+              reset(sample)
+            }}
+            change={change}
+          />
+          <aside>
+            <section className="panel verify">
+              <div className="sectionTitle">
+                <h2>{subject}</h2>
+                <span className={`badge ${state}`} role="status">
+                  <i />
+                  {parsed?.error ? t('Waiting for input', 'Girdi bekleniyor') : l.status[state]}
                 </span>
+              </div>
+              {parsed?.error ? (
+                <div className="advice" role="status">
+                  <strong>{t('Check your input', 'Girdiyi kontrol edin')}</strong>
+                  {parsed.error}
+                  <button
+                    className="inline"
+                    onClick={() => {
+                      open(3)
+                      setDraft(samples[2]!.code)
+                      clear()
+                    }}
+                  >
+                    {t('Restore example', 'Örneği geri yükle')} ↗
+                  </button>
+                </div>
+              ) : rust ? (
+                <div className="advice">
+                  <strong>{t('Generate a Rattle contract', 'Rattle kontratı üretin')}</strong>
+                  <p>
+                    {t(
+                      'Use unsigned integers and one operation (+, −, *). Conversion replaces the Rattle and AnTT tabs.',
+                      'İşaretsiz tamsayılar ve tek işlem (+, −, *) kullanın. Dönüşüm Rattle ve AnTT sekmelerinin üzerine yazar.',
+                    )}
+                  </p>
+                </div>
+              ) : sample === 2 && !docs[0] ? (
+                <div className="advice">
+                  <button className="inline" onClick={() => open(3)}>
+                    {t(
+                      'Open input.rs to convert the Rust example',
+                      'Rust örneğini dönüştürmek için input.rs dosyasını açın',
+                    )}{' '}
+                    →
+                  </button>
+                </div>
+              ) : custom ? (
+                <div className="advice">
+                  {t(
+                    'Review the assumptions and guarantees in your edited contract before running the proof.',
+                    'İspatı çalıştırmadan önce düzenlediğiniz kontratın koşullarını ve garantilerini kontrol edin.',
+                  )}
+                </div>
+              ) : (
+                <div className="contract">
+                  {['requires', 'ensures'].map((keyword, i) => {
+                    const row =
+                      docs[0]!.split('\n').findIndex((s) => s.trim().startsWith(keyword)) + 1
+                    return (
+                      <button
+                        key={keyword}
+                        disabled={busy || !row}
+                        aria-pressed={line === row}
+                        title={t('Show source line', 'Kaynak satırını göster')}
+                        onClick={() => {
+                          open(0)
+                          focusLine(line === row ? undefined : row)
+                        }}
+                      >
+                        <code className={i === 0 ? 'require' : 'ensure'}>
+                          {interactive
+                            ? i === 0
+                              ? t('Safe inputs', 'Güvenli girdiler')
+                              : t('Guaranteed result', 'Garanti edilen sonuç')
+                            : keyword}
+                        </code>
+                        <span>L{row} ↗</span>
+                        <p>
+                          {i === 0 ? (parsed?.pre ?? current.pre) : (parsed?.post ?? current.post)}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
               )}
-            </pre>
-          </section>
+              {parsed?.mapping && (
+                <p className="mapping">
+                  {t('Rattle parameters', 'Rattle parametreleri')} · {parsed.mapping}
+                </p>
+              )}
+              <button className="primary" disabled={cannotRun} ref={submit} onClick={action}>
+                {busy ? (
+                  <LoaderCircle className="animate-spin" size={18} />
+                ) : rust ? (
+                  <CodeXml size={20} />
+                ) : (
+                  <Play size={16} fill="currentColor" />
+                )}
+                {launchLabel}
+                <kbd>{mac ? '⌘' : 'Ctrl'} ↵</kbd>
+              </button>
+              <ol className="pipeline" aria-label={t('Progress', 'İlerleme')}>
+                {names.map((label, i) => {
+                  const done = !rust && i < stage,
+                    active = busy && i === stage,
+                    failed = state === 'failure' && i === stage
+                  return (
+                    <li
+                      key={label}
+                      className={done ? 'ok' : failed ? 'bad' : active ? 'active' : ''}
+                      aria-current={active ? 'step' : undefined}
+                    >
+                      <span>
+                        {done ? (
+                          <Check size={13} strokeWidth={3} />
+                        ) : failed ? (
+                          <X size={13} />
+                        ) : active ? (
+                          <LoaderCircle size={13} className="animate-spin" />
+                        ) : (
+                          i + 1
+                        )}
+                      </span>
+                      {label}
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+            <section className="panel terminal">
+              <div className="sectionTitle">
+                <h2>
+                  <SquareTerminal size={17} />
+                  {t('Output', 'Çıktı')}
+                </h2>
+                {duration !== undefined && (
+                  <small>
+                    {duration.toFixed(2)} {t('s', 'sn')}
+                  </small>
+                )}
+                {log && (
+                  <CopyButton text={log} label={t('Copy output', 'Çıktıyı kopyala')} tr={tr} />
+                )}
+              </div>
+              <pre role="log" aria-live="polite" ref={output} className={`log ${state}`}>
+                {log || (
+                  <>
+                    <span className="prompt">❯ </span>
+                    {busy ? t('Waiting for a response…', 'Yanıt bekleniyor…') : message}
+                    <span className="cursor" />
+                  </>
+                )}
+              </pre>
+            </section>
+          </aside>
         </div>
-        <p className="note">
+        {interactive && (
+          <p className="scope">
+            {t(
+              'AnTT checks the generated Rattle contract. Rust compilation and equivalence are outside this check. Only the operation, type and operands are sent.',
+              'AnTT üretilen Rattle kontratını denetler. Rust derlemesi ve iki dilin eşdeğerliği kapsam dışıdır. Yalnızca işlem, tip ve işlenenler sunucuya gönderilir.',
+            )}
+          </p>
+        )}
+        <div className="environment">
+          <div>
+            <Cpu /> x86-64 Linux
+          </div>
+          <div>
+            <HardDrive />4 GiB
+          </div>
+          <div>
+            <Timer />
+            10 {t('s', 'sn')}
+          </div>
+          <button className="inline mobile" onClick={() => help.current?.showModal()}>
+            {t('Run locally', 'Yerelde çalıştır')}
+            <ArrowUpRight size={15} />
+          </button>
+        </div>
+        <footer>
           <CircleAlert size={15} />
-          Araştırma önizlemesi. Yalnızca güvendiğiniz kodu kullanın. Rattle güvenlik denetiminden
-          geçmedi.
-        </p>
+          {l.note}
+        </footer>
       </main>
+      <dialog ref={help} aria-labelledby="instructions">
+        <div className="sectionTitle">
+          <h2 id="instructions">{t('Run locally', 'Yerelde çalıştır')}</h2>
+          <button
+            className="icon"
+            aria-label={t('Close', 'Kapat')}
+            onClick={() => help.current?.close()}
+          >
+            <X size={19} />
+          </button>
+        </div>
+        <p>
+          {t(
+            'Use trusted code only. For proof checks you need Docker on Linux x86-64 with AVX2, Bash and GNU coreutils.',
+            'Yalnızca güvendiğiniz kodları kullanın. İspat için AVX2 destekli x86-64 Linux, Docker, Bash ve GNU coreutils gerekir.',
+          )}
+        </p>
+        {[setup, 'npx rust2rattle@0.2.0 analyze . --verify --lang ' + lang].map((s) => (
+          <div className="command" key={s}>
+            <code>{s}</code>
+            <CopyButton text={s} tr={tr} />
+          </div>
+        ))}
+        <p>
+          {t(
+            'Run the second command in a Rust project with Node.js 20.19+. Only eligible functions will be translated and checked.',
+            'İkinci komutu Node.js 20.19+ ile bir Rust projesinde çalıştırın. Yalnızca uygun fonksiyonlar çevrilip doğrulanır.',
+          )}
+        </p>
+        <a
+          className="inline"
+          href={repo + (tr ? '/blob/main/KURULUM_TR.md' : '#start-from-a-checkout')}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t('Set up the local playground', 'Yerel kurulum rehberi')} <ArrowUpRight size={15} />
+        </a>
+      </dialog>
     </>
   )
 }

@@ -4,7 +4,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { deterministic } from '../../packages/core/convert.ts'
 import { sourceSchema } from '../../packages/core/crate.ts'
 import { run, type Run } from '../../packages/core/runner.ts'
-import { runExample, trustedExample } from './public-demo.ts'
+import { runExample, trustedExample, publicArithmetic, runArithmetic } from './public-demo.ts'
 
 function authorized(value: string | undefined, token: string) {
   const candidate = Buffer.from(value || '')
@@ -55,18 +55,16 @@ export function api(execute: Run = run, limit = 10) {
   })
   let active = 0
   app.post('/api/verify', async (req, res) => {
+    const arithmetic = demo ? publicArithmetic(req.body) : undefined
     const parsed = sourceSchema.safeParse(req.body)
-    if (!parsed.success) {
+    if (!parsed.success && !arithmetic) {
       res.status(400).json({ error: 'Geçersiz kod veya alan.' })
       return
     }
-    if (demo && !trustedExample(parsed.data)) {
-      res
-        .status(403)
-        .json({
-          error:
-            'Canlı demoda yalnızca üç hazır örnek doğrulanır. Özel kod için yerel rattle-box kullanın.',
-        })
+    if (demo && parsed.success && !trustedExample(parsed.data)) {
+      res.status(403).json({
+        error: 'Yalnızca hazır örneklere ve desteklenen tamsayı işlemlerine izin verilir.',
+      })
       return
     }
     if (active >= 2) {
@@ -102,9 +100,10 @@ export function api(execute: Run = run, limit = 10) {
       }
       if (stream) res.type('application/x-ndjson')
       event({ step: 'validated' })
-      const result = await (demo ? runExample : execute)('verify', parsed.data, (output) =>
-        event({ output }),
-      )
+      const onData = (output: string) => event({ output })
+      const result = parsed.success
+        ? await (demo ? runExample : execute)('verify', parsed.data, onData)
+        : await runArithmetic(arithmetic, onData)
       if (stream) {
         event({ result })
         res.end()

@@ -176,7 +176,9 @@ gcloud beta run domain-mappings describe --domain=rattle.aeonavis.io --region="$
 
 ## 6. Herkese açık demo ve rattle.hasanyahsi.com
 
-[Canlı demo](https://rattle.hasanyahsi.com) yalnızca depodaki üç örneğin sunucu kopyalarını doğrular. Ziyaretçilerin düzenlediği kod doğrulayıcıya ulaşmaz. Rust dönüşümü desteklenen tamsayı ifadelerinde çalışır. Yukarıdaki özel hizmet bu demodan ayrıdır.
+[Canlı demoda](https://rattle.hasanyahsi.com/?lang=tr) **Rust kodunuz** sekmesine örneğin `fn artir(x: u8) -> u8 { x + 1 }` yapıştırın. 254 için sonuç 255 olur. 255 için toplama taşar. **Kontratı AnTT ile doğrula** düğmesi, üretilen Rattle fonksiyonunun önkoşulu sağlayan bütün girdilerde doğru sonucu verdiğini denetler. Bu işlem Rust derlemesini veya çevirinin eşdeğerliğini kanıtlamaz.
+
+Tarayıcı bir veya iki parametreli, tek işlemli (`+`, `-`, `*`) fonksiyonları destekler. Parametrelerin tümü kullanılmalı ve sonuçla aynı tipte olmalıdır (`u8`, `u16` veya `u32`). İşlem, tip genişliği ve sabitler dahil işlenenler sunucuya gider. Fonksiyon ve değişken adları tarayıcıda kalır. Sunucu verileri denetleyip sabit şablondan Rattle kodunu üretir. Ham kaynak için yalnızca depodaki üç örneğin birebir kopyaları kabul edilir. Özel kodlar için yerel kurulumu kullanın.
 
 Artifact Registry deposunda sabitlenen Rattle imajı bulunmalıdır. Cloud Build ve Cloud Run API'lerini etkinleştirin. İlk kurulumda projede ek rol vermeden `gcloud iam service-accounts create rattle-web --project=hasanyahsi-1` ile çalışma hesabını oluşturun. Hesap zaten varsa bu adımı atlayın. Dağıtımı yapan kimlik bu hesabı kullanabilmelidir.
 

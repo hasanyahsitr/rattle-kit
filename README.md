@@ -127,3 +127,5 @@ When no proof module is provided, the sandbox and generated crates enable Rattle
 ## License
 
 [Apache License 2.0](LICENSE). Upstream software and bundled dependencies retain their own notices and licenses. The image stores upstream notices under `/usr/share/doc/rattle`.
+
+[hasanyahsi.com](https://hasanyahsi.com) · [hasan@hasanyahsi.com](mailto:hasan@hasanyahsi.com)

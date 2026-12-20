@@ -116,6 +116,14 @@ npm ci && npm run check
 
 The gate includes TypeScript, ESLint, production builds, SDK protocol tests, CLI and API tests, shell syntax and Dockerfile validation. GitHub Actions also runs ShellCheck, BuildKit checks and a playground image build. Provider and protocol tests use isolated doubles. The Spot packaging step separately requires real compiler and proof smoke tests before pushing the image.
 
+With the built workspaces and a local image, run the full integration suite. It checks both successful and rejected proofs, object generation, the CLI, both MCP transports and the three playground examples. These tests fail if the image is unavailable.
+
+```sh
+RATTLE_IMAGE=rattle-box:local npm run test:real
+```
+
+When no proof module is provided, the sandbox and generated crates enable Rattle's standard automatic tactic. A supplied proof module replaces this default. Include `pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic` if you want to combine automation with your own proofs.
+
 ## License
 
 [Apache License 2.0](LICENSE). Upstream software and bundled dependencies retain their own notices and licenses. The image stores upstream notices under `/usr/share/doc/rattle`.

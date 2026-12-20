@@ -20,7 +20,8 @@
     "test": "tsx --test tests/*.test.ts",
     "check:docker": "node scripts/docker-check.mjs",
     "check:shell": "node scripts/shell-check.mjs",
-    "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run check:docker && npm run check:shell"
+    "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run check:docker && npm run check:shell",
+    "test:real": "tsx --test tests/toolchain.integration.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

@@ -29,7 +29,7 @@ export async function writeCrate(dir: string, name: string, source: Source) {
     'BUILD.bazel': `load("@rattle//bazel:rules.bzl", "rattle_library")\n\nrattle_library(\n    name = "${name}",\n    deps = ["@rattle//library/std"],\n)`,
     'src/lib.rt': code,
     'specs/Lib.antt': specs || '-- Definitions used by contracts',
-    'proofs/Lib.antt': proofs || '-- Automatic tactics only',
+    'proofs/Lib.antt': proofs || 'pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic',
   }
   // Never follow an existing child directory or overwrite a user's crate.
   for (const sub of ['src', 'specs', 'proofs']) await mkdir(join(dir, sub))

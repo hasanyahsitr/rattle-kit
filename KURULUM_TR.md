@@ -67,7 +67,10 @@ gcloud auth configure-docker "$REGION-docker.pkg.dev"
 docker pull "$RATTLE_IMAGE"
 docker run --rm --network=none --read-only "$RATTLE_IMAGE" rattle --help
 npx --offline rust2rattle examples/add.rs --dry-run --verify --out checked-add
+npm run test:real
 ```
+
+`npm run test:real` seçili Docker imajıyla CLI, MCP ve Playground’u sınar. Geçerli ve geçersiz ispatları gerçek araçlara gönderir. Boş ispat modülünde standart otomatik yöntem devreye girer. Kendi ispat dosyanızı yazarken otomatik yöntemi de kullanmak için `pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic` satırını ekleyin.
 
 GitHub’da `write:packages` izinli [klasik kişisel erişim belirteci](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) oluşturun. Belirteci dosyaya veya komut geçmişine yazmayın. Hazır imajı yeniden derlemeden kopyalayın.
 

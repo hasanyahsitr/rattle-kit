@@ -15,6 +15,6 @@ pub fn add(a: u32, b: u32) -> u32
     a + b
 }
 EOF
-echo '-- Automatic tactics only' >kit/proofs/Lib.antt
+echo 'pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic' >kit/proofs/Lib.antt
 echo '-- Definitions' >kit/specs/Lib.antt
 bazel aquery --output=jsonproto //kit:kit >"$HOME/actions.json"

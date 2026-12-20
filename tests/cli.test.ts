@@ -25,6 +25,7 @@ test('CLI creates a complete crate without keys and refuses overwrite', async (t
   assert.match(result.stdout, /Doğrulanmamış/)
   for (const name of ['BUILD.bazel', 'specs/Lib.antt', 'proofs/Lib.antt'])
     assert.ok(await readFile(join(dir, name), 'utf8'))
+  assert.match(await readFile(join(dir, 'proofs/Lib.antt'), 'utf8'), /auto as default_tactic/)
   assert.equal(execute().status, 1)
   assert.equal((await readFile(join(dir, 'src/lib.rt'), 'utf8')).trim(), source.code)
 })

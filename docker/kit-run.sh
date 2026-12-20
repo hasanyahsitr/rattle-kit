@@ -13,6 +13,9 @@ test -s kit/src/lib.rt
 case "$1" in
   compile) bash /opt/rattle/object.sh; wc -c /tmp/kit.rto ;;
   verify)
+    if [[ ! -s kit/proofs/Lib.antt ]]; then
+      echo 'pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic' >kit/proofs/Lib.antt
+    fi
     for step in contracts theorem typing; do
       echo "[kit] $step"
       bash "/opt/rattle/$step.sh"

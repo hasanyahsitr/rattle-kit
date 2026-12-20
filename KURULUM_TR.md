@@ -188,7 +188,9 @@ Depo kökünde son commit'i dağıtın. Betik yalnızca Git'e kaydedilen dosyala
 PROJECT_ID=hasanyahsi-1 REGION=us-central1 bash apps/playground/deploy-public.sh
 ```
 
-Cloud Run ikinci nesil ortamı kullanır. En az sıfır, en fazla üç örnek çalışır. Her örnek tek istek işler. Başlangıçta kitaplıklar okunur. Her ispat denemesinin süre sınırı 10 saniyedir. Herkese açık demo, ilk deneme zaman aşımına uğrarsa bağlantı açık olduğu sürece yeni bir çalışma dizininde bir kez daha dener. İki denemenin de zaman aşımına uğraması hâlinde ispat sonuçsuz kalır. Reddedilen ispatlar tekrar çalıştırılmaz. Derleme, depolama, ağ ve çalışan istekler ücret oluşturabilir.
+Cloud Run ikinci nesil ortamı kullanır. En az sıfır, en fazla üç örnek çalışır. Her örnek tek istek işler. Konteyner açılırken `start-public.sh` derleyiciyi ve kitaplıkları bellekteki dosya sistemine kopyalar ve yazma izinlerini kaldırır. Bu dosyalar 4 GiB belleğin yaklaşık 1,2 GiB’ını kullanır. İlk açılış biraz zaman alabilir. İstekler arasında kaynak dosyaları, ispat önbelleği veya sonuçlar paylaşılmaz.
+
+Her ispat denemesinin süre sınırı 10 saniyedir. Herkese açık demo, ilk deneme zaman aşımına uğrarsa bağlantı açık olduğu sürece yeni bir çalışma dizininde bir kez daha dener. İki denemenin de zaman aşımına uğraması hâlinde ispat sonuçsuz kalır. Reddedilen ispatlar tekrar çalıştırılmaz. Derleme, depolama, ağ ve çalışan istekler ücret oluşturabilir.
 
 Cloudflare'da alan adına ve Workers'a erişiminizle `npx wrangler login` çalıştırın. Aşağıdaki komut özel alan adını Cloud Run'a yönlendiren Worker'ı yayınlar.
 

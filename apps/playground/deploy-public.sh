@@ -13,12 +13,12 @@ git archive HEAD apps/playground packages scripts package.json package-lock.json
 cloud=(--project="$PROJECT_ID" --region="$region")
 gcloud builds submit "$src" "${cloud[@]}" --config="$src/apps/playground/cloudbuild.yaml" \
   --substitutions="_BOX=$box,_DEST=$image"
-# Warm the image's read-only libraries before the first ten-second proof.
+# Use the startup script packaged with the public image before accepting requests.
 gcloud run deploy rattle-playground "${cloud[@]}" --image="$image" \
   --service-account="rattle-web@$PROJECT_ID.iam.gserviceaccount.com" \
   --min=0 --max=3 --min-instances=0 --max-instances=3 --concurrency=1 \
   --timeout=30 --cpu=2 --memory=4Gi --no-cpu-boost --execution-environment=gen2 \
-  --command=/bin/bash '--args=-ec,cat /usr/local/bin/rattle > /dev/null && find /opt/rattle -type f -print0 | xargs -0 -P 8 -n 64 cat > /dev/null && exec node dist/server.js' \
+  --command=/bin/bash --args=/usr/local/bin/kit-start \
   --allow-unauthenticated
 origin=$(gcloud run services describe rattle-playground "${cloud[@]}" --format='value(status.url)')
 echo "RUN_ORIGIN=$origin"

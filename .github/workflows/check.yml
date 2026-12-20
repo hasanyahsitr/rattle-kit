@@ -59,3 +59,5 @@ jobs:
           cache: npm
       - run: docker pull "$RATTLE_IMAGE"
       - run: npm ci && npm run build && npm run test:real
+      - run: docker build --build-arg BOX="$RATTLE_IMAGE" -f apps/playground/Dockerfile.public -t playground:public-test .
+      - run: node --import tsx --test tests/public-image.integration.ts

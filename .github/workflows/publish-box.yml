@@ -1,0 +1,29 @@
+name: Publish verified Rattle Box
+on: workflow_dispatch
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.repository == 'hasanyahsitr/rattle-kit' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify the OCI release and publish it by digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/hasanyahsitr/rattle-box
+          DIGEST: sha256:67ce40a16c8f4e2015020223368754c75166a855b6419ae0bf937064b7460c66
+        run: |
+          set -euo pipefail
+          gh release download rattle-box-3237c149 -R "$GITHUB_REPOSITORY" -p rattle-box.oci.tar
+          echo '39110c57a4f42da86cf7a5dd9aa8a76b1963f9c8bb666cfb00e9ca9323819143  rattle-box.oci.tar' | sha256sum -c -
+          mkdir oci
+          tar xf rattle-box.oci.tar -C oci
+          test "$(jq -r '.manifests[0].digest' oci/index.json)" = "$DIGEST"
+          go install oras.land/oras/cmd/oras@v1.3.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          oras cp --from-oci-layout oci:latest "$IMAGE:latest"
+          test "$(oras resolve "$IMAGE:latest")" = "$DIGEST"
+          oras logout ghcr.io

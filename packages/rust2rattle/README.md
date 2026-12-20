@@ -1,6 +1,26 @@
 # rust2rattle
 
-Translate Rust functions to Rattle crates with explicit preconditions and postconditions. Part of [rattle-kit](https://github.com/hasanyahsitr/rattle-kit).
+Scan Rust projects for verification candidates and translate functions into Rattle crates with explicit preconditions and postconditions. Part of [rattle-kit](https://github.com/hasanyahsitr/rattle-kit).
+
+## Find verification candidates
+
+```sh
+npx rust2rattle@0.2.0 analyze . --lang en
+npx rust2rattle@0.2.0 analyze . --lang en --summary --out report.json
+```
+
+The scan works locally without API keys or Docker. Each function gets a file location and either a proposed contract or specific reasons for exclusion. Use `--json` for machine-readable output or omit `--lang en` for Turkish. You can also pass one Rust file.
+
+The scanner reads explicit Rust syntax, including tests and conditional declarations. It skips symlinks, build output under `target`, version control directories and `node_modules`. It does not expand macros, execute Cargo or resolve dependencies. Eligible functions use simple unsigned arithmetic. Only `--verify` checks the generated contract with the real toolchain.
+
+```sh
+docker pull ghcr.io/hasanyahsitr/rattle-box:latest
+npx rust2rattle@0.2.0 analyze src --lang en --verify
+```
+
+Use only trusted inputs. Check the inferred preconditions before relying on any result. [Report fields, limitations and exit codes](https://github.com/hasanyahsitr/rattle-kit#scan-a-rust-project).
+
+## Translate a function
 
 Try a small unsigned integer function locally with Node.js 20.19 or newer.
 

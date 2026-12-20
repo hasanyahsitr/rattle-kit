@@ -157,6 +157,24 @@ for (const http of [false, true]) {
     },
   )
 }
+test('analyze verifies both supported functions in a multi-file Rust crate', () => {
+  const result = spawnSync(
+    process.execPath,
+    ['packages/rust2rattle/bin.js', 'analyze', 'examples/analysis', '--verify', '--json'],
+    { encoding: 'utf8', timeout: 90000 },
+  )
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  const data = JSON.parse(result.stdout)
+  assert.equal(data.summary.total, 6)
+  assert.equal(data.summary.verified, 2)
+  assert.equal(data.summary.unsupported, 4)
+  assert.deepEqual(
+    data.functions
+      .filter((f: { status: string }) => f.status === 'verified')
+      .map((f: { name: string }) => f.name),
+    ['add', 'double'],
+  )
+})
 test('production Playground checks all three samples, streams progress and rejects false contracts', async (t) => {
   const url = await launch(t, 'apps/playground/dist/server.js')
   const post = async (code: string, path = 'verify', stream = false) => {

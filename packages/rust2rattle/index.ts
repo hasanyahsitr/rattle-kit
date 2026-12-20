@@ -4,8 +4,10 @@ import { writeCrate } from '../core/crate.ts'
 import { provider, translate, deterministic } from '../core/convert.ts'
 import { run } from '../core/runner.ts'
 import { verifyAndFix } from './loop.ts'
+import { analyzeCommand, analyzeUsage } from './analyze.ts'
 
 async function main() {
+  if (process.argv[2] === 'analyze') return analyzeCommand(process.argv.slice(3))
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
@@ -18,7 +20,7 @@ async function main() {
   })
   const usage =
     'npx rust2rattle <dosya.rs> [--verify] [--out klasör] [--model anthropic|openai|gemini] [--dry-run]'
-  if (values.help) return console.log(usage)
+  if (values.help) return console.log(usage + '\n' + analyzeUsage)
   if (positionals.length !== 1 || !positionals[0]?.endsWith('.rs')) throw Error(usage)
   const rust = await readFile(positionals[0], 'utf8')
   if (Buffer.byteLength(rust) > 32768) throw Error('En fazla 32 KiB Rust kodu kabul edilir.')

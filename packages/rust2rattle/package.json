@@ -1,6 +1,9 @@
 {
   "name": "rust2rattle",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "Scan Rust projects for Rattle verification candidates, explain exclusions and check generated contracts with AnTT.",
+  "keywords": ["rust", "rattle", "antt", "formal-verification", "static-analysis"],
+  "homepage": "https://github.com/hasanyahsitr/rattle-kit#scan-a-rust-project",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -19,6 +22,8 @@
     "directory": "packages/rust2rattle"
   },
   "dependencies": {
+    "@lezer/common": "^1.5.7",
+    "@lezer/rust": "^1.0.3",
     "zod": "^4.6.7"
   }
 }

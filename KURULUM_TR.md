@@ -2,6 +2,28 @@
 
 Komutları `rattle-kit` dizininde Bash ile çalıştırın. Windows’ta Git Bash, Linux’ta Bash ve GNU coreutils kullanın. Google Cloud Shell de uygundur. Cloud Shell oturumu kapanırsa yerel izleme kesilebilir. İmajı gönderen makineyi derleme bitene kadar açık tutun.
 
+## Rust projesi tarama
+
+Node.js 20.19 veya üstüyle Rust projenizin kökünde çalıştırın. Tarama için Google Cloud, Docker veya API anahtarı gerekmez.
+
+```bash
+npx rust2rattle@0.2.0 analyze .
+npx rust2rattle@0.2.0 analyze . --summary --out rapor.json
+```
+
+İlk komut fonksiyonları dosya ve satır bilgisiyle listeler. İkinci komut ekrana özet yazar ve ayrıntıları yeni bir JSON dosyasına kaydeder. Var olan raporun üzerine yazmaz. Otomasyonda `--json`, İngilizce raporda `--lang en` kullanabilirsiniz.
+
+Tarayıcı alt klasörleri, testleri ve örnekleri okur. Sembolik bağlantıları, `target`, `node_modules`, `.git`, `.hg` ve `.svn` klasörlerini atlar. Makroları genişletmez, Cargo çalıştırmaz ve özellik bayraklarını değerlendirmez. Koşullu tanımlar da sayılır. Bir fonksiyonda birden fazla engel olabilir.
+
+Gerçek doğrulama için yalnızca güvendiğiniz kodla, Docker kurulu bir ortamda çalıştırın.
+
+```bash
+docker pull ghcr.io/hasanyahsitr/rattle-box:latest
+npx rust2rattle@0.2.0 analyze . --verify
+```
+
+Her aday tek başına çevrilir, derlenir ve AnTT ile denetlenir. Çıktıdaki ön koşulları inceleyin. İspat, üretilen Rattle kontratını kapsar. Rust ile eşdeğerliği garanti etmez. Destek dışı fonksiyonlar tek başına hata sayılmaz. Eksik tarama, kaynak bulunamaması, derleme veya ispat reddi ve çalışma ortamı hataları sıfırdan farklı çıkış kodu üretir.
+
 ## 1. Ön hazırlık
 
 Node.js 20.19 veya üstü, npm, Git ve Google Cloud CLI gerekir. Kodu aşağıdaki komutla kontrol edin.

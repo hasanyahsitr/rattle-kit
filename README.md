@@ -1,12 +1,42 @@
 # rattle-kit
 
-Turn a Rust function into a Rattle crate, inspect the contracts in a browser, and send the same code to AnTT from your editor. The CLI, MCP server and playground share one bounded Docker runner.
+Find Rust functions that can be translated into Rattle, see why others are excluded, and check generated contracts with AnTT. The CLI, MCP server and local playground share one bounded Docker runner.
 
 **Research only.** This is an independent toolkit for [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream explicitly warns against deploying or verifying untrusted code. Use trusted inputs on a disposable machine. Read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) before running proofs.
 
 [Try the live playground](https://rattle.hasanyahsi.com) · [Download the OCI archive](https://github.com/hasanyahsitr/rattle-kit/releases/tag/rattle-box-3237c149)
 
 The public demo runs real proofs for three bundled examples. It only passes server-owned copies of those examples to the toolchain. Use the local Docker sandbox for your own trusted code.
+
+## Scan a Rust project
+
+From a Rust workspace, run a local scan with Node.js 20.19+ and npm. No API key, Docker daemon or Rust installation is required for the scan.
+
+```sh
+npx rust2rattle@0.2.0 analyze . --lang en
+```
+
+The scanner parses Rust syntax across the directory, including tests, examples, nested crates and inline modules. It skips symbolic links and directories named `target`, `.git`, `.hg`, `.svn` and `node_modules`. It never runs Cargo, build scripts, project code or an LLM. It does not expand macros, resolve dependencies, evaluate conditional compilation or type-check Rust. Counts include explicit declarations and methods, even if disabled by a feature flag.
+
+For a reproducible example, try the [sample crate](examples/analysis) in this checkout after setup.
+
+```sh
+npx --offline rust2rattle analyze examples/analysis --lang en --summary --out report.json
+docker pull ghcr.io/hasanyahsitr/rattle-box:latest
+npx --offline rust2rattle analyze examples/analysis --lang en --verify
+```
+
+The sample has six functions. The analyzer selects `add` and `double` and explains why `choose`, `quotient`, `length` and `identity` are excluded. Eligibility uses the offline translator's single-expression subset. It normalizes comments, restricted visibility and trailing parameter commas. Each candidate includes the generated precondition and postcondition. Review the precondition carefully, as it can exclude inputs the Rust program accepts.
+
+| Option | Behavior |
+| --- | --- |
+| `--verify` | Compile and prove each eligible translation separately in the local Docker sandbox. Only use trusted input. |
+| `--summary` | Print totals and counts by exclusion reason. A function can have several reasons. |
+| `--out report.json` | Save the full report to a new file. Existing files are never overwritten. |
+| `--json` | Print the full JSON report to stdout for CI. Use separately from `--summary`. |
+| `--lang en` | Select English messages. Turkish is the default. Reason codes are stable across languages. |
+
+Paths can also point to a single Rust file. Locations are one-based. The JSON report includes `summary`, `issues` and `functions`. The eligible count includes all candidates across verification outcomes. Only `verified` means both compilation and proof succeeded. It covers the generated Rattle contract and does not prove equivalence to Rust. Rejections are marked `failed`, infrastructure failures `error`, and remaining candidates `skipped` if the sandbox is unavailable. A partial scan, missing sources, rejection or operational error yields a nonzero exit status. Unsupported functions alone do not fail a scan.
 
 ## Start from a checkout
 

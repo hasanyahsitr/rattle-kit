@@ -1,0 +1,91 @@
+{
+  "scanner": "rust2rattle@0.2.0",
+  "command": "npx --yes rust2rattle@0.2.0 analyze <crate-root> --lang en --json",
+  "crates": [
+    {
+      "name": "itoa",
+      "version": "1.0.19",
+      "archive": "https://static.crates.io/crates/itoa/itoa-1.0.19.crate",
+      "sha256": "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4",
+      "verify": false,
+      "summary": {
+        "files": 4,
+        "skippedLinks": 0,
+        "total": 15,
+        "eligible": 0,
+        "unsupported": 15,
+        "verified": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "unchecked": 0,
+        "scanIssues": 0,
+        "reasonCounts": {
+          "return_type": 13,
+          "parameter_type": 10,
+          "binding": 9,
+          "call": 11,
+          "macro": 3,
+          "operator": 7,
+          "impl": 5,
+          "no_parameters": 3,
+          "receiver": 5,
+          "attribute": 7,
+          "generic": 2,
+          "unsafe": 4,
+          "branch": 3,
+          "trait": 2,
+          "no_body": 2,
+          "mixed_types": 3,
+          "multiple_operations": 5,
+          "loop": 2
+        }
+      },
+      "receiverAndGeneric": 1
+    },
+    {
+      "name": "serde",
+      "version": "1.0.229",
+      "archive": "https://static.crates.io/crates/serde/serde-1.0.229.crate",
+      "sha256": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+      "verify": false,
+      "summary": {
+        "files": 25,
+        "skippedLinks": 0,
+        "total": 911,
+        "eligible": 0,
+        "unsupported": 911,
+        "verified": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "unchecked": 0,
+        "scanIssues": 0,
+        "reasonCounts": {
+          "return_type": 909,
+          "no_parameters": 8,
+          "macro": 129,
+          "binding": 158,
+          "call": 738,
+          "branch": 187,
+          "operator": 82,
+          "impl": 744,
+          "receiver": 801,
+          "parameter_type": 724,
+          "generic": 573,
+          "mixed_types": 94,
+          "pattern": 79,
+          "loop": 21,
+          "nested": 17,
+          "local": 61,
+          "trait": 141,
+          "no_body": 89,
+          "attribute": 8,
+          "unsafe": 2,
+          "multiple_operations": 3
+        }
+      },
+      "receiverAndGeneric": 504
+    }
+  ]
+}

@@ -1,72 +1,121 @@
 # rattle-kit
 
-Find Rust functions that can be translated into Rattle, see why others are excluded, and check generated contracts with AnTT. The CLI, MCP server and local playground share one bounded Docker runner.
+Run **Rattle and AnTT** from a prebuilt Linux image, check a proof from your editor, or scan a Rust crate to see which functions the offline translator can handle.
 
-**Research only.** This is an independent toolkit for [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream explicitly warns against deploying or verifying untrusted code. Use trusted inputs on a disposable machine. Read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) before running proofs.
+[Try three proofs in the browser](https://rattle.hasanyahsi.com) · [Docker image](https://github.com/users/hasanyahsitr/packages/container/package/rattle-box) · [Rust scanner](https://www.npmjs.com/package/rust2rattle) · [MCP server](https://www.npmjs.com/package/rattle-mcp) · [Test results](https://github.com/hasanyahsitr/rattle-kit/actions/workflows/check.yml)
 
-[Try the live playground](https://rattle.hasanyahsi.com) · [Download the OCI archive](https://github.com/hasanyahsitr/rattle-kit/releases/tag/rattle-box-3237c149)
+> **Research use only.** This independent project packages [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream has not audited the toolchain for security. Use trusted inputs on a disposable machine and read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). The public playground checks only server-owned copies of three examples.
 
-The public demo runs real proofs for three bundled examples. It only passes server-owned copies of those examples to the toolchain. Use the local Docker sandbox for your own trusted code.
+## What can it verify today?
+
+The Docker image and MCP server accept Rattle and AnTT directly. Starting with Rust adds a separate step. The offline translator currently handles standalone functions over same-type unsigned integers with one expression and at most one `+`, `-` or `*` operation.
+
+We ran the published `rust2rattle@0.2.0` scanner on two crates from crates.io and a small [example crate](examples/analysis).
+
+| Input | Rust files | Function declarations | Eligible for translation | Proof checks |
+| --- | ---: | ---: | ---: | --- |
+| [itoa 1.0.19](https://crates.io/crates/itoa/1.0.19) | 4 | 15 | **0/15** | None attempted |
+| [serde 1.0.229](https://crates.io/crates/serde/1.0.229) | 25 | 911 | **0/911** | None attempted |
+| [Included example](examples/analysis/src) | 2 | 6 | **2/6** | [Both passed](https://github.com/hasanyahsitr/rattle-kit/actions/runs/50601165496/job/156136200219) |
+
+The two zeros measure **translator coverage**. Neither crate reached AnTT. In `itoa`, even `divmod100` returns a tuple and uses bit shifts. In `serde`, 801 declarations have a `self` receiver and 573 have generic parameters or a `where` clause. Those groups overlap. [Reproduce the scans and inspect the counts](docs/coverage.md).
 
 ## Scan a Rust project
 
-From a Rust workspace, run a local scan with Node.js 20.19+ and npm. No API key, Docker daemon or Rust installation is required for the scan.
+Run this in a Rust project with Node.js 20.19+ and npm. Once installed, the scanner runs locally without Docker, a Rust installation or an API key.
 
 ```sh
 npx rust2rattle@0.2.0 analyze . --lang en
 ```
 
-The scanner parses Rust syntax across the directory, including tests, examples, nested crates and inline modules. It skips symbolic links and directories named `target`, `.git`, `.hg`, `.svn` and `node_modules`. It never runs Cargo, build scripts, project code or an LLM. It does not expand macros, resolve dependencies, evaluate conditional compilation or type-check Rust. Counts include explicit declarations and methods, even if disabled by a feature flag.
-
-For a reproducible example, try the [sample crate](examples/analysis) in this checkout after setup.
+The report gives a file and line for each function, plus a proposed contract or specific exclusion reasons. For a large workspace, print totals and save the details to a new file.
 
 ```sh
-npx --offline rust2rattle analyze examples/analysis --lang en --summary --out report.json
-docker pull ghcr.io/hasanyahsitr/rattle-box:latest
-npx --offline rust2rattle analyze examples/analysis --lang en --verify
+npx rust2rattle@0.2.0 analyze . --lang en --summary --out report.json
 ```
 
-The sample has six functions. The analyzer selects `add` and `double` and explains why `choose`, `quotient`, `length` and `identity` are excluded. Eligibility uses the offline translator's single-expression subset. It normalizes comments, restricted visibility and trailing parameter commas. Each candidate includes the generated precondition and postcondition. Review the precondition carefully, as it can exclude inputs the Rust program accepts.
+### Try a proof on your machine
+
+On a Linux x86-64 host with AVX2, Docker, Bash and GNU coreutils, pull the [prebuilt toolchain](https://github.com/hasanyahsitr/rattle-kit/releases/tag/rattle-box-3237c149). Run the following in a fresh directory.
+
+```sh
+docker pull ghcr.io/hasanyahsitr/rattle-box:latest
+printf '%s\n' 'pub fn add(a: u32, b: u32) -> u32 { a + b }' > add.rs
+npx rust2rattle@0.2.0 analyze add.rs --verify --lang en
+```
+
+The generated contract makes an assumption about overflow.
+
+```text
+[VERIFIED] add.rs:1:1  add
+  requires { a + b < 2 ^ 32 }
+  ensures  { result ≡ a + b }
+```
+
+For `a = 4,294,967,295` and `b = 1`, the precondition is false. The proof says nothing about that input. A successful check establishes the generated Rattle contract under its assumptions. It does **not** establish equivalence to the original Rust function.
+
+<details>
+<summary>Scanner options, report fields and exit codes</summary>
+
+The scanner reads a single `.rs` file or walks a directory, including tests, examples, nested crates and inline modules. It skips symbolic links and directories named `target`, `.git`, `.hg`, `.svn` and `node_modules`. It never runs Cargo, build scripts, project code or an LLM. It does not expand macros, resolve dependencies, evaluate conditional compilation or type-check Rust. It normalizes comments, restricted visibility and trailing parameter commas.
 
 | Option | Behavior |
 | --- | --- |
-| `--verify` | Compile and prove each eligible translation separately in the local Docker sandbox. Only use trusted input. |
-| `--summary` | Print totals and counts by exclusion reason. A function can have several reasons. |
+| `--verify` | Compile each eligible translation and check its proof separately in the Docker sandbox. |
+| `--summary` | Print totals and counts by exclusion reason. One function can have several reasons. |
 | `--out report.json` | Save the full report to a new file. Existing files are never overwritten. |
 | `--json` | Print the full JSON report to stdout for CI. Use separately from `--summary`. |
-| `--lang en` | Select English messages. Turkish is the default. Reason codes are stable across languages. |
+| `--lang en` | Select English messages. Turkish is the default. Reason codes are shared across languages. |
 
-Paths can also point to a single Rust file. Locations are one-based. The JSON report includes `summary`, `issues` and `functions`. The eligible count includes all candidates across verification outcomes. Only `verified` means both compilation and proof succeeded. It covers the generated Rattle contract and does not prove equivalence to Rust. Rejections are marked `failed`, infrastructure failures `error`, and remaining candidates `skipped` if the sandbox is unavailable. A partial scan, missing sources, rejection or operational error yields a nonzero exit status. Unsupported functions alone do not fail a scan.
+Locations are one-based. JSON includes `summary`, `issues` and `functions`. The eligible count includes all candidates across verification outcomes. Only `verified` means compilation and proof both succeeded. Rejections are marked `failed`, infrastructure failures `error`, and remaining candidates `skipped` if the sandbox is unavailable. A partial scan, missing sources, rejection or operational error yields a nonzero exit status. Unsupported functions alone do not fail a scan.
 
-## Start from a checkout
+</details>
 
-Use Node.js 20.19+ and npm. From the repository root, run one command to install locked dependencies, build both CLIs and serve the playground at http://127.0.0.1:3000.
+## Connect an editor
 
-```sh
-npm ci && npm run dev
+The [MCP server](https://www.npmjs.com/package/rattle-mcp) exposes five tools. Try `rattle_doctor` first to check the local toolchain. Use a dedicated workspace for generated crates.
+
+```json
+{
+  "mcpServers": {
+    "rattle": {
+      "command": "npx",
+      "args": ["-y", "rattle-mcp@0.1.0"],
+      "env": { "RATTLE_WORKSPACE": "/absolute/path/to/projects" }
+    }
+  }
+}
 ```
 
-For just the tools, use `npm run setup`. Run these examples **inside the built checkout**. The npm workspaces provide the local binaries. Before using npx outside the checkout, check the publisher and repository on npm.
+Alternatively, register the server with your editor's CLI. Choose one command.
 
 ```sh
-npx --offline rust2rattle examples/add.rs --dry-run --out example-crate
-npx --offline rattle-mcp
+claude mcp add rattle -- npx -y rattle-mcp@0.1.0
+codex mcp add rattle -- npx -y rattle-mcp@0.1.0
 ```
 
-The public Linux x86-64 image is available from GHCR. The following npx commands use the installed workspaces.
+For local Streamable HTTP, run `npx rattle-mcp@0.1.0 --http --port 8787` and connect to `http://127.0.0.1:8787/mcp`. The endpoint is stateless, loopback-only and rejects browser origins. Keep it private.
+
+| Tool | Input and result |
+| --- | --- |
+| `rattle_check_proof` | `code` with optional `specs` and `proofs`. Set `language` to `antt` for a standalone module. Returns status, output and file/line diagnostics when available. |
+| `rattle_compile` | `code`. Produces an x86-64 Linux library object in temporary storage and returns compiler output and byte count. |
+| `rattle_scaffold_crate` | `name`. Creates a fresh crate under the configured workspace. |
+| `rattle_rust_to_spec` | `signature`. Produces a contract template with explicitly marked placeholders. Replace both before relying on it. |
+| `rattle_doctor` | Empty object. Reports Docker, image, AVX2, memory and installation guidance. |
+
+## Convert a Rust file
+
+To write a draft crate from the local example, use the offline converter in a fresh output directory.
 
 ```sh
-docker run --rm --platform linux/amd64 --network=none --read-only ghcr.io/hasanyahsitr/rattle-box:latest rattle --help
-npx rust2rattle examples/add.rs --dry-run
-npx rattle-mcp
+npx rust2rattle@0.2.0 add.rs --dry-run --out add-kit
 ```
 
-See [KURULUM_TR.md](KURULUM_TR.md) for the Spot build, a private registry, GHCR publication and Cloud Run deployment. To build and push directly to GHCR from a configured Google Cloud project, set `GHCR_TOKEN` securely and run `bash scripts/build-on-gcp.sh`. This creates a **billable**, interruptible 8-vCPU VM for up to ten hours.
-
-## Rust to Rattle
+The optional model-assisted path accepts one Rust file up to 32 KiB. It sends that file to your chosen provider. For example, set `ANTHROPIC_API_KEY` before running the next command.
 
 ```sh
-npx rust2rattle examples/add.rs --verify --out checked-crate --model anthropic
+npx rust2rattle@0.2.0 add.rs --verify --out checked-crate --model anthropic
 ```
 
 | Provider | Credential | Default model |
@@ -75,7 +124,7 @@ npx rust2rattle examples/add.rs --verify --out checked-crate --model anthropic
 | openai | `OPENAI_API_KEY` | `gpt-4.1-mini` |
 | gemini | `GEMINI_API_KEY` | `gemini-2.5-flash` |
 
-Without `--model` the first available key in table order wins. `RATTLE_MODEL` overrides the model ID. Online conversion sends the source to that provider. Repair requests also include the previous draft and diagnostics. Review changes to specifications, preconditions and implementations. A successful check does not establish equivalence to the Rust original.
+Without `--model` the first available key in table order wins. `RATTLE_MODEL` overrides the model ID. Repair requests also include the previous draft and diagnostics. Review changes to specifications, preconditions and implementations. A successful check does not establish equivalence to the Rust original.
 
 `--dry-run` keeps data local and handles a small deterministic subset of Rust functions with same-type unsigned integers, one expression and at most one arithmetic operator. The browser uses this subset too. For example, an addition of two `u32` values yields:
 
@@ -93,38 +142,30 @@ The CLI writes `src/lib.rt`, `specs/Lib.antt`, `proofs/Lib.antt` and `BUILD.baze
 
 `--verify` runs object compilation followed by the library proof steps. After a rejection, online mode allows up to three repairs after the initial attempt. Infrastructure failures and timeouts stop the loop. Offline mode checks once. A failed check writes the last draft and exits nonzero.
 
-## Connect an editor
+## Start from a checkout
 
-Use the absolute path to the built checkout. Claude Code and Cursor accept the following `mcpServers` entry. Set `RATTLE_WORKSPACE` to an existing directory where you want scaffolds written.
-
-```json
-{
-  "mcpServers": {
-    "rattle": {
-      "command": "node",
-      "args": ["/absolute/path/rattle-kit/packages/rattle-mcp/bin.js"],
-      "env": { "RATTLE_WORKSPACE": "/absolute/path/to/projects" }
-    }
-  }
-}
-```
-
-From the checkout, use either CLI registration command in Bash:
+Use Node.js 20.19+ and npm. From the repository root, run one command to install locked dependencies, build both CLIs and serve the playground at http://127.0.0.1:3000.
 
 ```sh
-claude mcp add rattle -- node "$PWD/packages/rattle-mcp/bin.js"
-codex mcp add rattle -- node "$PWD/packages/rattle-mcp/bin.js"
+npm ci && npm run dev
 ```
 
-For local Streamable HTTP, run `npx --offline rattle-mcp --http --port 8787` and point an MCP client at `http://127.0.0.1:8787/mcp`. The endpoint is stateless, loopback-only and rejects browser origins. Keep it private.
+For just the tools, use `npm run setup`. Run these examples **inside the built checkout**. The npm workspaces provide the local binaries. Before using npx outside the checkout, check the publisher and repository on npm.
 
-| Tool | Input and result |
-| --- | --- |
-| `rattle_check_proof` | `code` with optional `specs` and `proofs`. Set `language` to `antt` for a standalone module. Returns status, output and file/line diagnostics when available. |
-| `rattle_compile` | `code`. Produces an x86-64 Linux library object in temporary storage and returns compiler output and byte count. |
-| `rattle_scaffold_crate` | `name`. Creates a fresh crate under the configured workspace. |
-| `rattle_rust_to_spec` | `signature`. Produces a contract template with explicitly marked placeholders. Replace both before relying on it. |
-| `rattle_doctor` | Empty object. Reports Docker, image, AVX2, memory and installation guidance. |
+```sh
+npx --offline rust2rattle examples/add.rs --dry-run --out example-crate
+npx --offline rattle-mcp
+```
+
+The public Linux x86-64 image is available from GHCR. Try the compiler and both local workspaces.
+
+```sh
+docker run --rm --platform linux/amd64 --network=none --read-only ghcr.io/hasanyahsitr/rattle-box:latest rattle --help
+npx --offline rust2rattle analyze examples/analysis --lang en --verify
+npx --offline rattle-mcp
+```
+
+See [KURULUM_TR.md](KURULUM_TR.md) for the Spot build, a private registry, GHCR publication and Cloud Run deployment. To build and push directly to GHCR from a configured Google Cloud project, set `GHCR_TOKEN` securely and run `bash scripts/build-on-gcp.sh`. This creates a **billable**, interruptible 8-vCPU VM for up to ten hours.
 
 ## How the sandbox works
 
@@ -140,7 +181,11 @@ bash scripts/run-sandbox.sh antt < examples/Lib.antt
 
 Each invocation gets a non-root container with no network, no host mounts, a read-only root filesystem, a 512 MiB temporary filesystem, no Linux capabilities, two CPUs, 4 GiB memory, 64 PIDs and a ten-second timeout. The strict limits can reject valid programs. Upstream recommends 16 GiB for general use. Sandbox limits cannot remove known holes in the compiler or checker.
 
-`apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. A Cloud Run frontend forwards verification to a trusted HTTPS Docker worker using a server-side secret. Never expose the Docker socket or run a public service accepting arbitrary code.
+`apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. The private Cloud Run configuration forwards verification to a trusted HTTPS Docker worker using a server-side secret. The public deployment runs only the three bundled examples. Never expose the Docker socket or run a public service accepting arbitrary code.
+
+## Feedback
+
+[Open an issue](https://github.com/hasanyahsitr/rattle-kit/issues) with the command or MCP tool you tried, the expected result and the first point where you got stuck. For a scanner exclusion, a small public Rust function and its reason codes are enough. Please remove credentials and private code.
 
 ## Quality gate
 

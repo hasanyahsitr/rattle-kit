@@ -91,11 +91,11 @@ GHCR_TOKEN="$GHCR_TOKEN" bash scripts/build-on-gcp.sh
 unset GHCR_TOKEN
 ```
 
-## 4. Web arayüzü ve doğrulama sunucusu
+## 4. Yerel kullanım ve özel doğrulama sunucusu
 
 Yerel deneme için `npm run dev` çalıştırıp http://127.0.0.1:3000 adresini açın. Rust dönüşümü anahtarsız çalışır. Doğrulama için Docker imajı gerekir.
 
-[Cloud Run ayrıcalıklı konteyner desteklemiyor](https://docs.cloud.google.com/run/docs/container-contract). Bu yüzden Cloud Run yalnızca web arayüzünü ve API geçidini barındırır. Doğrulama ayrı, güvendiğiniz bir Linux makinesinde çalışır. Derlemeyi yapan geçici VM silineceği için bu amaçla kullanmayın. Cloud Run sıfıra ölçeklenir. Ayrı çalışan Linux makinesinin ücreti sürebilir.
+[Cloud Run ayrıcalıklı konteyner desteklemiyor](https://docs.cloud.google.com/run/docs/container-contract). Özel kurulumda Cloud Run yalnızca web arayüzünü ve API geçidini barındırır. Doğrulama ayrı, güvendiğiniz bir Linux makinesinde çalışır. Derlemeyi yapan geçici VM silineceği için bu amaçla kullanmayın. Cloud Run sıfıra ölçeklenir. Ayrı çalışan Linux makinesinin ücreti sürebilir.
 
 Cloud Run projesinde tek seferlik kurulum yapın. Cloud Build hesabına hedef depoya yazma izni verin. Yeni gizli değeri yalnızca doğrulama makinesine ve Cloud Run hizmet hesabına açın.
 
@@ -130,7 +130,7 @@ verify.aeonavis.io {
 }
 ```
 
-## 5. Cloud Run ve rattle.aeonavis.io
+## 5. Özel Cloud Run hizmeti ve rattle.aeonavis.io
 
 Dağıtım makinesinde aşağıdaki komutları çalıştırın. İmaj Cloud Build ile üretilir. Hizmet Google kimlik doğrulaması ister.
 
@@ -139,15 +139,37 @@ export PROJECT_ID=hasanyahsi-1 REGION=us-central1
 export RUN_SERVICE_ACCOUNT="rattle-web@$PROJECT_ID.iam.gserviceaccount.com"
 export RATTLE_WORKER_URL=https://verify.aeonavis.io
 bash apps/playground/deploy-cloudrun.sh
-gcloud run services proxy rattle-playground --region="$REGION" --port=8080
+gcloud run services proxy rattle-playground-private --region="$REGION" --port=8080
 ```
 
 Yetkili oturumla http://localhost:8080 üzerinden sınayın. Ardından `aeonavis.io` alan adını doğrulayın ve [Cloud Run alan adı rehberine](https://docs.cloud.google.com/run/docs/mapping-custom-domains) göre eşleyin.
 
 ```bash
 gcloud domains verify aeonavis.io
-gcloud beta run domain-mappings create --service=rattle-playground --domain=rattle.aeonavis.io --region="$REGION"
+gcloud beta run domain-mappings create --service=rattle-playground-private --domain=rattle.aeonavis.io --region="$REGION"
 gcloud beta run domain-mappings describe --domain=rattle.aeonavis.io --region="$REGION" --format='yaml(status.resourceRecords)'
 ```
 
 Çıktıdaki DNS kayıtlarını sağlayıcınızda ekleyin ve TLS sertifikasını bekleyin. Alan adı eşlemesi önizlemededir ve Google kimlik doğrulamasını kaldırmaz. Tarayıcı üzerinden ekip erişimi için HTTPS yük dengeleyici ve Identity-Aware Proxy tercih edilebilir. Anonim doğrulama açmayın. [Anthropic güvenilmeyen kodu doğrulamama konusunda uyarıyor](https://github.com/anthropics/rattle).
+
+## 6. Herkese açık demo ve rattle.hasanyahsi.com
+
+[Canlı demo](https://rattle.hasanyahsi.com) yalnızca depodaki üç örneğin sunucu kopyalarını doğrular. Ziyaretçilerin düzenlediği kod doğrulayıcıya ulaşmaz. Rust dönüşümü desteklenen tamsayı ifadelerinde çalışır. Yukarıdaki özel hizmet bu demodan ayrıdır.
+
+Artifact Registry deposunda sabitlenen Rattle imajı bulunmalıdır. Cloud Build ve Cloud Run API'lerini etkinleştirin. İlk kurulumda projede ek rol vermeden `gcloud iam service-accounts create rattle-web --project=hasanyahsi-1` ile çalışma hesabını oluşturun. Hesap zaten varsa bu adımı atlayın. Dağıtımı yapan kimlik bu hesabı kullanabilmelidir.
+
+Depo kökünde son commit'i dağıtın. Betik yalnızca Git'e kaydedilen dosyaları yükler.
+
+```bash
+PROJECT_ID=hasanyahsi-1 REGION=us-central1 bash apps/playground/deploy-public.sh
+```
+
+Cloud Run ikinci nesil ortamı kullanır. En az sıfır, en fazla üç örnek çalışır. Her örnek tek istek işler. Başlangıçta kitaplıklar okunur. Her ispatın süre sınırı 10 saniyedir. Derleme, depolama, ağ ve çalışan istekler ücret oluşturabilir.
+
+Cloudflare'da alan adına ve Workers'a erişiminizle `npx wrangler login` çalıştırın. Aşağıdaki komut özel alan adını Cloud Run'a yönlendiren Worker'ı yayınlar.
+
+```bash
+origin=$(gcloud run services describe rattle-playground --project=hasanyahsi-1 --region=us-central1 --format='value(status.url)')
+npx wrangler deploy --config apps/playground/edge/wrangler.jsonc --var "RUN_ORIGIN:$origin"
+curl -fsS https://rattle.hasanyahsi.com/
+```

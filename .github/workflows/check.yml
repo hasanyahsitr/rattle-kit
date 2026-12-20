@@ -20,5 +20,22 @@ jobs:
       - run: shellcheck -e SC2317 scripts/*.sh docker/*.sh apps/playground/*.sh
       - run: docker build --check -f docker/Dockerfile .
       - run: docker build --check -f apps/playground/Dockerfile .
+      - run: docker build --check -f apps/playground/Dockerfile.public .
       - run: docker build -t playground:test -f apps/playground/Dockerfile .
       - run: npx --offline rust2rattle examples/add.rs --dry-run
+  toolchain:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      RATTLE_IMAGE: ghcr.io/hasanyahsitr/rattle-box@sha256:67ce40a16c8f4e2015020223368754c75166a855b6419ae0bf937064b7460c66
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: docker pull "$RATTLE_IMAGE"
+      - run: npm ci && npm run build && npm run test:real

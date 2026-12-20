@@ -1,0 +1,13 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - BOX=${_BOX}
+      - -f
+      - apps/playground/Dockerfile.public
+      - -t
+      - ${_DEST}
+      - .
+images:
+  - ${_DEST}

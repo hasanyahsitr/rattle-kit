@@ -1,0 +1,10 @@
+{
+  "name": "rattle-hasanyahsi",
+  "main": "index.js",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "rattle.hasanyahsi.com", "custom_domain": true }
+  ]
+}

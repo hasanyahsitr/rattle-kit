@@ -14,7 +14,7 @@ tar cf - package*.json tsconfig.json packages/core/*.ts packages/{rust2rattle,ra
 cp apps/playground/Dockerfile .dockerignore "$tmp/"
 printf '%s\n' '**/node_modules' '**/dist' '**/.env*' >"$tmp/.gcloudignore"
 gcloud builds submit "$tmp" --tag="$image" --project="$project" --region="$region"
-gcloud run deploy rattle-playground --image="$image" --region="$region" --project="$project" \
+gcloud run deploy rattle-playground-private --image="$image" --region="$region" --project="$project" \
   --min=0 --max=3 --concurrency=4 --timeout=60s --memory=512Mi --cpu=1 \
   --service-account="$RUN_SERVICE_ACCOUNT" --no-allow-unauthenticated \
   --set-env-vars="RATTLE_WORKER_URL=$RATTLE_WORKER_URL" \

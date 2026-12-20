@@ -4,6 +4,10 @@ Turn a Rust function into a Rattle crate, inspect the contracts in a browser, an
 
 **Research only.** This is an independent toolkit for [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream explicitly warns against deploying or verifying untrusted code. Use trusted inputs on a disposable machine. Read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) before running proofs.
 
+[Try the live playground](https://rattle.hasanyahsi.com) · [Download the OCI archive](https://github.com/hasanyahsitr/rattle-kit/releases/tag/rattle-box-3237c149)
+
+The public demo runs real proofs for three bundled examples. It only passes server-owned copies of those examples to the toolchain. Use the local Docker sandbox for your own trusted code.
+
 ## Start from a checkout
 
 Use Node.js 20.19+ and npm. From the repository root, run one command to install locked dependencies, build both CLIs and serve the playground at http://127.0.0.1:3000.
@@ -12,14 +16,14 @@ Use Node.js 20.19+ and npm. From the repository root, run one command to install
 npm ci && npm run dev
 ```
 
-For just the tools, use `npm run setup`. Run these examples **inside the built checkout**. The npm workspaces provide the local binaries. Until you publish the packages and image, an external `npx` invocation or a public image pull may fail or resolve an unrelated package.
+For just the tools, use `npm run setup`. Run these examples **inside the built checkout**. The npm workspaces provide the local binaries. Before using npx outside the checkout, check the publisher and repository on npm.
 
 ```sh
 npx --offline rust2rattle examples/add.rs --dry-run --out example-crate
 npx --offline rattle-mcp
 ```
 
-Once the respective artifacts are published, one-command entry points are:
+The public Linux x86-64 image is available from GHCR. The following npx commands use the installed workspaces.
 
 ```sh
 docker run --rm --platform linux/amd64 --network=none --read-only ghcr.io/hasanyahsitr/rattle-box:latest rattle --help

@@ -2,6 +2,9 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { api } from '../apps/playground/api.ts'
+import { trustedExample } from '../apps/playground/public-demo.ts'
+import { samples } from '../apps/playground/src/samples.ts'
+import { deterministic } from '../packages/core/convert.ts'
 import { report } from '../packages/core/runner.ts'
 import { readFile } from 'node:fs/promises'
 
@@ -27,6 +30,20 @@ async function service(t: TestContext, limit = 10) {
       body: JSON.stringify(body),
     })
 }
+test('public deployment only accepts the three bundled examples', async (t) => {
+  const old = process.env.RATTLE_PUBLIC_DEMO
+  process.env.RATTLE_PUBLIC_DEMO = '1'
+  t.after(() => {
+    if (old === undefined) delete process.env.RATTLE_PUBLIC_DEMO
+    else process.env.RATTLE_PUBLIC_DEMO = old
+  })
+  const post = await service(t)
+  for (const code of [samples[0]!.code, samples[1]!.code, deterministic(samples[2]!.code).code]) {
+    assert.equal(trustedExample({ code, specs: '', proofs: '' }), code)
+    for (const input of [{ code: code + '!' }, { code, specs: 'x' }, { code, proofs: 'x' }])
+      assert.equal((await post(input)).status, 403)
+  }
+})
 test('verify returns line diagnostics and service failures', async (t) => {
   const post = await service(t)
   assert.equal((await (await post({ code: 'bad' })).json()).diagnostics[0].line, 4)

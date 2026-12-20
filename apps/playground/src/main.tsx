@@ -191,7 +191,11 @@ function App() {
         <div className="intro flex items-end justify-between gap-4 flex-wrap">
           <div>
             <h1>İspat laboratuvarı</h1>
-            <p className="muted">Kontratları düzenleyin ve AnTT ile doğrulayın.</p>
+            <p className="muted">
+              {import.meta.env.VITE_PUBLIC_DEMO === '1'
+                ? 'Canlı demoda üç hazır örneği doğrulayabilirsiniz. Kendi kodunuz için yerel rattle-box kullanın.'
+                : 'Kontratları düzenleyin ve AnTT ile doğrulayın.'}
+            </p>
           </div>
           <div className="target">
             <span>HEDEF</span> x86-64 linux <span>·</span> 4 GiB <span>·</span> 10 sn

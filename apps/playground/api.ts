@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { deterministic } from '../../packages/core/convert.ts'
 import { sourceSchema } from '../../packages/core/crate.ts'
 import { run, type Run } from '../../packages/core/runner.ts'
+import { runExample, trustedExample } from './public-demo.ts'
 
 function authorized(value: string | undefined, token: string) {
   const candidate = Buffer.from(value || '')
@@ -13,7 +14,9 @@ function authorized(value: string | undefined, token: string) {
 export function api(execute: Run = run, limit = 10) {
   const app = express()
   app.disable('x-powered-by')
-  const remote = process.env.RATTLE_WORKER_URL
+  const demo = process.env.RATTLE_PUBLIC_DEMO === '1'
+  if (demo && process.env.K_SERVICE) app.set('trust proxy', 1)
+  const remote = !demo && process.env.RATTLE_WORKER_URL
   const token = process.env.RATTLE_WORKER_TOKEN
   if (remote && (!token || new URL(remote).protocol !== 'https:'))
     throw Error('HTTPS ve çalışan erişim anahtarı gerekli.')
@@ -57,6 +60,15 @@ export function api(execute: Run = run, limit = 10) {
       res.status(400).json({ error: 'Geçersiz kod veya alan.' })
       return
     }
+    if (demo && !trustedExample(parsed.data)) {
+      res
+        .status(403)
+        .json({
+          error:
+            'Canlı demoda yalnızca üç hazır örnek doğrulanır. Özel kod için yerel rattle-box kullanın.',
+        })
+      return
+    }
     if (active >= 2) {
       res.status(429).json({ error: 'İki doğrulama sürüyor.' })
       return
@@ -84,13 +96,15 @@ export function api(execute: Run = run, limit = 10) {
         res.end()
         return
       }
-      if (process.env.K_SERVICE) {
+      if (process.env.K_SERVICE && !demo) {
         res.status(503).json({ error: 'Cloud Run için RATTLE_WORKER_URL tanımlayın.' })
         return
       }
       if (stream) res.type('application/x-ndjson')
       event({ step: 'validated' })
-      const result = await execute('verify', parsed.data, (output) => event({ output }))
+      const result = await (demo ? runExample : execute)('verify', parsed.data, (output) =>
+        event({ output }),
+      )
       if (stream) {
         event({ result })
         res.end()

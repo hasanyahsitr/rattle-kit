@@ -3,7 +3,7 @@ export const repo = 'https://github.com/hasanyahsitr/rattle-kit'
 export const files = ['src/lib.rt', 'specs/Lib.antt', 'proofs/Lib.antt', 'input.rs']
 export const defaultProof = 'pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic'
 export type Lang = 'en' | 'tr'
-export type Status = 'idle' | 'running' | 'success' | 'failure' | 'converted'
+export type Status = 'idle' | 'running' | 'success' | 'failure' | 'converted' | 'timeout'
 export function getLang(): Lang {
   const query = new URLSearchParams(location.search).get('lang')
   if (query === 'tr' || query === 'en') return query
@@ -69,6 +69,7 @@ export function labels(tr: boolean) {
     status: {
       idle: t('Ready', 'Hazır'),
       running: t('Running', 'Çalışıyor'),
+      timeout: t('Timed out', 'Süre doldu'),
       success: t('Verified', 'Doğrulandı'),
       failure: t('Failed', 'Hata'),
       converted: t('Converted', 'Dönüştürüldü'),
@@ -117,17 +118,18 @@ export function errorText(status: number, convert: boolean, tr: boolean) {
 type StreamEvent = {
   step?: string
   output?: string
-  result?: { ok: boolean; kind: string; output: string }
+  result?: { ok: boolean; kind: string; output: string; attempts?: number }
 }
 export async function readProof(
   body: ReadableStream<Uint8Array>,
-  progress: (stage: number, text: string) => void,
+  progress: (stage: number, text: string, attempt: number) => void,
 ) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = '',
     output = '',
-    stage = 0
+    stage = 0,
+    attempt = 1
   try {
     while (true) {
       const { value, done } = await reader.read()
@@ -137,11 +139,16 @@ export async function readProof(
       for (const line of lines) {
         if (!line.trim()) continue
         const event: StreamEvent = JSON.parse(line)
+        if (event.step === 'retry') {
+          attempt = 2
+          stage = 1
+          output = ''
+        }
         if (event.step === 'validated') stage = 1
         output += event.output ?? ''
         if (output.includes('[kit] theorem')) stage = 2
         if (output.includes('[kit] typing')) stage = 3
-        progress(stage, output)
+        progress(stage, output, attempt)
         if (event.result) return event.result
       }
       if (done) throw Error('Incomplete stream')

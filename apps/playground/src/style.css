@@ -480,6 +480,8 @@ h2 {
 .inline {
   color: var(--lime);
 }
+.badge.timeout,
+.log.timeout,
 .badge.running,
 .badge.converted,
 .active {

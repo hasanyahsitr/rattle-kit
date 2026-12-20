@@ -195,6 +195,8 @@ Each invocation gets a non-root container with no network, no host mounts, a rea
 
 `apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. The private Cloud Run configuration forwards verification to a trusted HTTPS Docker worker using a server-side secret. The public deployment accepts raw source only for three exact, server-owned examples. Its Rust editor sends a structured arithmetic request to the same endpoint. The server validates the width, operation and operands, then constructs a fresh Rattle module with fixed identifiers. Extra fields and user-written proofs are rejected. Never expose the Docker socket or run a public service accepting arbitrary code.
 
+Each public proof attempt has a ten-second deadline. If an attempt times out while the client is connected, the server retries once in a fresh directory. Streaming clients receive a `retry` step that resets progress. Only the final report determines the verdict. The public report includes the number of `attempts`. A timeout is inconclusive. Rejected proofs and local sandbox runs are never automatically retried by the playground.
+
 ## Feedback
 
 [Open an issue](https://github.com/hasanyahsitr/rattle-kit/issues) with the command or MCP tool you tried, the expected result and the first point where you got stuck. For a scanner exclusion, a small public Rust function and its reason codes are enough. Please remove credentials and private code.

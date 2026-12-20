@@ -43,6 +43,7 @@ function App() {
   const [log, print] = useState('')
   const [state, setState] = useState<Status>('idle')
   const [stage, step] = useState(0)
+  const [retrying, setRetrying] = useState(false)
   const [duration, time] = useState<number>()
   const [converted, fromRust] = useState(false)
   const [custom, customize] = useState(false)
@@ -85,6 +86,7 @@ function App() {
     if (output.current) output.current.scrollTop = output.current.scrollHeight
   }, [log])
   function clear() {
+    setRetrying(false)
     focusLine(undefined)
     print('')
     step(0)
@@ -112,6 +114,7 @@ function App() {
   }
   async function action() {
     if (cannotRun) return
+    setRetrying(false)
     setState('running')
     step(0)
     time(undefined)
@@ -153,23 +156,45 @@ function App() {
         )
         return
       }
-      const result = await readProof(res.body!, (progress, output) => {
+      const result = await readProof(res.body!, (progress, output, attempt) => {
         step(progress)
-        print(output)
+        setRetrying(attempt === 2)
+        print(
+          attempt === 2
+            ? t(
+                'First attempt timed out. Retrying once…',
+                'İlk denemenin süresi doldu. Son kez deneniyor…',
+              ) +
+                '\n' +
+                output
+            : output,
+        )
       })
       if (result.ok) step(4)
-      setState(result.ok ? 'success' : 'failure')
+      setState(result.ok ? 'success' : result.kind === 'timeout' ? 'timeout' : 'failure')
       const outcome = result.ok
         ? t(
             'AnTT proved the Rattle contract for all inputs satisfying requires.',
             'AnTT, önkoşulu sağlayan tüm girdiler için Rattle kontratını doğruladı.',
           )
         : result.kind === 'timeout'
-          ? t('The 10-second limit was reached.', '10 saniyelik süre doldu.')
+          ? result.attempts === 2
+            ? t(
+                'Both 10-second attempts timed out. No verdict. Please try again later.',
+                'Her iki denemede de 10 saniyelik süre doldu. İspat sonuçlanmadı. Biraz sonra tekrar deneyin.',
+              )
+            : t(
+                'The 10-second limit expired without a verdict.',
+                '10 saniyelik süre doldu. İspat sonuçlanmadı.',
+              )
           : result.kind === 'resource'
             ? t('Resource limit exceeded.', 'Kaynak sınırı aşıldı.')
             : t('Verification failed.', 'Doğrulama tamamlanamadı.')
-      print([result.output.trim(), outcome].filter(Boolean).join('\n'))
+      const note =
+        result.attempts === 2 && result.kind !== 'timeout'
+          ? t('Second attempt after timeout.', 'Zaman aşımından sonra ikinci deneme.')
+          : ''
+      print([note, result.output.trim(), outcome].filter(Boolean).join('\n'))
     } catch {
       setState('failure')
       print(t('Connection interrupted. Please retry.', 'Bağlantı kesildi. Tekrar deneyin.'))
@@ -226,7 +251,7 @@ function App() {
                   onClick={() => {
                     if (v === lang) return
                     setLang(v)
-                    if (state === 'converted' || state === 'failure' || state === 'success') clear()
+                    if (state !== 'idle') clear()
                     try {
                       localStorage.setItem('rk-language', v)
                     } catch {
@@ -328,7 +353,11 @@ function App() {
                 <h2>{subject}</h2>
                 <span className={`badge ${state}`} role="status">
                   <i />
-                  {parsed?.error ? t('Waiting for input', 'Girdi bekleniyor') : l.status[state]}
+                  {parsed?.error
+                    ? t('Waiting for input', 'Girdi bekleniyor')
+                    : busy && retrying
+                      ? t('Attempt 2/2', 'Deneme 2/2')
+                      : l.status[state]}
                 </span>
               </div>
               {parsed?.error ? (
@@ -493,7 +522,7 @@ function App() {
           </div>
           <div>
             <Timer />
-            10 {t('s', 'sn')}
+            {publicDemo ? t('10 s per attempt', 'Deneme başına 10 sn') : t('10 s', '10 sn')}
           </div>
           <button className="inline mobile" onClick={() => help.current?.showModal()}>
             {t('Run locally', 'Yerelde çalıştır')}

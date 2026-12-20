@@ -2,7 +2,11 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { api } from '../apps/playground/api.ts'
-import { publicArithmetic, trustedExample } from '../apps/playground/public-demo.ts'
+import {
+  checkPublicProof,
+  publicArithmetic,
+  trustedExample,
+} from '../apps/playground/public-demo.ts'
 import { parseRust, renderArithmetic } from '../apps/playground/src/arithmetic.ts'
 import { samples } from '../apps/playground/src/samples.ts'
 import { labels, errorText, readProof, explore } from '../apps/playground/src/session.ts'
@@ -188,6 +192,53 @@ test('playground reads split UTF-8 and stage markers without a trailing newline'
   )
   assert.deepEqual(stages, [1, 1, 2, 3, 3])
   assert.equal(log, 'İspat [kit] theorem[kit] typing')
+})
+test('public checks only retry a timeout, once, while the client is connected', async () => {
+  for (const [first, second, connected, attempts] of [
+    [124, 0, true, 2],
+    [124, 124, true, 2],
+    [124, 1, true, 2],
+    [0, 1, true, 1],
+    [1, 0, true, 1],
+    [125, 0, true, 1],
+    [137, 0, true, 1],
+    [124, 0, false, 1],
+  ] as const) {
+    let calls = 0,
+      retries = 0
+    const result = await checkPublicProof(
+      async () => report('verify', ++calls === 1 ? first : second, 'attempt ' + calls),
+      () => connected,
+      () => {
+        retries++
+      },
+    )
+    assert.equal(result.attempts, attempts)
+    assert.equal(calls, attempts)
+    assert.equal(retries, attempts - 1)
+    assert.equal(result.status, attempts === 1 ? first : second)
+    assert.equal(result.output, 'attempt ' + attempts)
+  }
+})
+test('a retry clears stale progress and requires a new final verdict', async () => {
+  const events = [
+    { step: 'validated' },
+    { output: '[kit] typing' },
+    { step: 'retry' },
+    { output: '[kit] contracts' },
+  ]
+  const body = () => new Response(events.map((x) => JSON.stringify(x)).join('\n')).body!
+  const progress: [number, string, number][] = []
+  await assert.rejects(
+    readProof(body(), (stage, text, attempt) => progress.push([stage, text, attempt])),
+    /Incomplete stream/,
+  )
+  assert.deepEqual(progress, [
+    [1, '', 1],
+    [3, '[kit] typing', 1],
+    [1, '', 2],
+    [1, '[kit] contracts', 2],
+  ])
 })
 test('playground never treats a truncated response as a proof', async () => {
   const body = new Response('{"step":"validated"}\n').body!

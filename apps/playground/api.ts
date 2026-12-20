@@ -4,7 +4,13 @@ import { timingSafeEqual } from 'node:crypto'
 import { deterministic } from '../../packages/core/convert.ts'
 import { sourceSchema } from '../../packages/core/crate.ts'
 import { run, type Run } from '../../packages/core/runner.ts'
-import { runExample, trustedExample, publicArithmetic, runArithmetic } from './public-demo.ts'
+import {
+  checkPublicProof,
+  runExample,
+  trustedExample,
+  publicArithmetic,
+  runArithmetic,
+} from './public-demo.ts'
 
 function authorized(value: string | undefined, token: string) {
   const candidate = Buffer.from(value || '')
@@ -101,9 +107,17 @@ export function api(execute: Run = run, limit = 10) {
       if (stream) res.type('application/x-ndjson')
       event({ step: 'validated' })
       const onData = (output: string) => event({ output })
-      const result = parsed.success
-        ? await (demo ? runExample : execute)('verify', parsed.data, onData)
-        : await runArithmetic(arithmetic, onData)
+      const check = () =>
+        parsed.success
+          ? (demo ? runExample : execute)('verify', parsed.data, onData)
+          : runArithmetic(arithmetic, onData)
+      const result = demo
+        ? await checkPublicProof(
+            check,
+            () => !res.destroyed,
+            () => event({ step: 'retry' }),
+          )
+        : await check()
       if (stream) {
         event({ result })
         res.end()

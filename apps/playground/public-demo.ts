@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deterministic } from '../../packages/core/convert.ts'
 import type { Source } from '../../packages/core/crate.ts'
-import { report, type Run } from '../../packages/core/runner.ts'
+import { report, type Report, type Run } from '../../packages/core/runner.ts'
 import { samples } from './src/samples.ts'
 
 // No caller-supplied source, names, contracts or proofs are passed to the public runner.
@@ -48,6 +48,36 @@ export const runExample: Run = async (mode, source, onData) => {
   if (mode !== 'verify' || !code) throw Error('Örnek bulunamadı.')
   return prove(code, onData)
 }
+
+// Each call to prove uses a separate directory, cache and 10s process deadline.
+// A timeout means no verdict. Never retry a rejected proof or an unavailable runner.
+export async function checkPublicProof(
+  check: () => Promise<Report>,
+  connected: () => boolean,
+  onRetry: () => void,
+) {
+  async function run(attempt: 1 | 2) {
+    const start = performance.now()
+    const result = await check()
+    if (process.env.K_SERVICE) {
+      console.info(
+        JSON.stringify({
+          event: 'public-proof',
+          attempt,
+          kind: result.kind,
+          elapsedMs: Math.round(performance.now() - start),
+          stage: result.output.match(/\[kit\] (contracts|theorem|typing)/g)?.at(-1) ?? 'start',
+        }),
+      )
+    }
+    return { ...result, attempts: attempt }
+  }
+  const first = await run(1)
+  if (first.kind !== 'timeout' || !connected()) return first
+  onRetry()
+  return run(2)
+}
+
 async function prove(code: string, onData?: Parameters<Run>[2]) {
   const dir = await mkdtemp(join(tmpdir(), 'proof-'))
   try {

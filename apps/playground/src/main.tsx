@@ -1,22 +1,20 @@
+import { InputRange } from './InputRange'
 import { parseRust } from './arithmetic'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight,
-  BookOpen,
+  Moon,
+  Sun,
   Check,
   CircleAlert,
   CodeXml,
-  Cpu,
-  Github,
-  HardDrive,
   LoaderCircle,
   Play,
   SquareTerminal,
-  Timer,
   X,
 } from 'lucide-react'
-import '@fontsource-variable/geist'
+import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import './style.css'
 import { samples } from './samples'
@@ -35,6 +33,25 @@ function App() {
   const tr = lang === 'tr'
   const t = (en: string, tu: string) => (tr ? tu : en)
   const l = labels(tr)
+  const [dark, toggleTheme] = useState(() => {
+    try {
+      return localStorage.getItem('hy-tema') === 'koyu'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    const theme = dark ? 'koyu' : 'acik'
+    document.documentElement.dataset.tema = theme
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', dark ? '#0d0d0d' : '#fafafa')
+    try {
+      localStorage.setItem('hy-tema', theme)
+    } catch {
+      /* Optional preference. */
+    }
+  }, [dark])
   const [sample, choose] = useState(publicDemo ? 2 : 0)
   const [draft, setDraft] = useState(samples[2]!.code)
   const [tab, open] = useState(publicDemo ? 3 : 0)
@@ -216,62 +233,94 @@ function App() {
     ? t('Rust conversion', 'Rust dönüşümü')
     : state === 'success'
       ? t('Verified contract', 'Doğrulanan kontrat')
-      : t('What will be proved?', 'Ne kanıtlanacak?')
+      : t('What AnTT checks', 'AnTT neyi doğrular?')
+  const themeLabel = dark
+    ? t('Use light theme', 'Açık temaya geç')
+    : t('Use dark theme', 'Koyu temaya geç')
+  const next = tr ? 'en' : 'tr'
+  const home = 'https://hasanyahsi.com/' + (tr ? 'tr/' : '')
   return (
     <>
       <header>
         <div className="wrap bar">
           <div className="brand">
-            <img src="/mark.svg" width="31" height="31" alt="" />
-            rattle-kit <span>/</span>
-            <span>Playground</span>
+            <a href={home}>Hasan Yahşi</a>
+            <span>/</span>
+            <strong>rattle-kit</strong>
           </div>
           <div className="links">
-            <a
-              href={guide}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={t('Language guide', 'Dil rehberi')}
+            <a href={guide} target="_blank" rel="noreferrer">
+              {t('Guide', 'Rehber')} <ArrowUpRight size={13} />
+            </a>
+            <a href={repo} target="_blank" rel="noreferrer">
+              GitHub <ArrowUpRight size={13} />
+            </a>
+            <button
+              type="button"
+              className="lang"
+              disabled={busy}
+              title={tr ? 'English' : 'Türkçe'}
+              aria-label={tr ? 'English' : 'Türkçe'}
+              onClick={() => {
+                setLang(next)
+                if (state !== 'idle') clear()
+                try {
+                  localStorage.setItem('rk-language', next)
+                } catch {
+                  /* Optional preference. */
+                }
+                const url = new URL(location.href)
+                url.searchParams.set('lang', next)
+                history.replaceState(null, '', url)
+              }}
             >
-              <BookOpen size={17} />
-              <span>{t('Docs', 'Rehber')}</span>
-            </a>
-            <a href={repo} target="_blank" rel="noreferrer" aria-label="GitHub">
-              <Github size={17} />
-              <span>GitHub</span>
-              <ArrowUpRight className="external" size={14} />
-            </a>
-            <div className="locale">
-              {(['en', 'tr'] as const).map((v) => (
-                <button
-                  key={v}
-                  aria-label={v === 'tr' ? 'Türkçe' : 'English'}
-                  aria-pressed={lang === v}
-                  disabled={busy}
-                  onClick={() => {
-                    if (v === lang) return
-                    setLang(v)
-                    if (state !== 'idle') clear()
-                    try {
-                      localStorage.setItem('rk-language', v)
-                    } catch {
-                      /* Storage is optional. */
-                    }
-                    const url = new URL(location.href)
-                    url.searchParams.set('lang', v)
-                    history.replaceState(null, '', url)
-                  }}
-                >
-                  {v.toUpperCase()}
-                </button>
-              ))}
-            </div>
+              {next.toUpperCase()}
+            </button>
+            <button
+              type="button"
+              aria-label={themeLabel}
+              title={themeLabel}
+              onClick={() => toggleTheme(!dark)}
+            >
+              {dark ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
           </div>
         </div>
       </header>
       <main className="wrap">
+        <section className="intro">
+          <h1>
+            {interactive
+              ? t(
+                  'Find the overflow limit in your Rust code',
+                  'Rust kodunuzdaki taşma sınırını bulun',
+                )
+              : edited
+                ? t('Check a Rattle contract', 'Rattle kontratını doğrulayın')
+                : current.question}
+          </h1>
+          {interactive ? (
+            <p>
+              {t('Paste a Rust function using', 'Tek işlemli')} <code>u8</code>, <code>u16</code>{' '}
+              {t('or', 'veya')} <code>u32</code>
+              {t(
+                ' with one +, − or *. Explore the safe input range, then verify the Rattle contract with AnTT.',
+                ' fonksiyonunuzu yapıştırın (+, −, *). Güvenli aralığı inceleyin ve Rattle kontratını AnTT ile doğrulayın.',
+              )}
+            </p>
+          ) : (
+            <p>
+              {edited
+                ? t(
+                    'Review the generated code and its assumptions before verification.',
+                    'Doğrulamadan önce kodu ve önkoşulları gözden geçirin.',
+                  )
+                : current.hint}
+            </p>
+          )}
+        </section>
         <div className="examples" role="group" aria-label={t('Examples', 'Örnekler')}>
-          {(publicDemo ? [2, 0, 1] : [0, 1, 2]).map((i, pos) => (
+          {(publicDemo ? [2, 0, 1] : [0, 1, 2]).map((i) => (
             <button
               key={i}
               disabled={busy}
@@ -280,53 +329,14 @@ function App() {
                 if (i !== sample) reset(i)
               }}
             >
-              <span>0{pos + 1}</span>
               {publicDemo && i === 2 ? t('Your Rust code', 'Rust kodunuz') : l.samples[i]!.name}
             </button>
           ))}
           <button className="inline" onClick={() => help.current?.showModal()}>
-            {t('Run locally', 'Yerelde çalıştır')} <ArrowUpRight size={15} />
+            {t('Run locally', 'Yerelde çalıştır')} <ArrowUpRight size={14} />
           </button>
         </div>
-        <section className="overview">
-          <div>
-            <h1>
-              {interactive
-                ? t('Check Rust arithmetic for overflow', 'Rust’ta tamsayı taşmasını kontrol edin')
-                : edited
-                  ? t('Your code', 'Kendi kodunuz')
-                  : current.question}
-            </h1>
-            <p>
-              {interactive
-                ? t(
-                    'Paste a function with one +, − or * on u8, u16 or u32. See which inputs are safe and verify the generated Rattle contract with AnTT.',
-                    'Tek işlemli (+, −, *) bir u8, u16 veya u32 fonksiyonu yapıştırın. Güvenli girdi koşulunu görün ve üretilen Rattle kontratını AnTT ile doğrulayın.',
-                  )
-                : edited
-                  ? t(
-                      'Review the contract before verification.',
-                      'Doğrulamadan önce kontratı inceleyin.',
-                    )
-                  : current.hint}
-            </p>
-          </div>
-          {interactive
-            ? parsed?.cases && (
-                <div className="cases">
-                  <div>{t('Example inputs', 'Örnek girdiler')}</div>
-                  {parsed.cases.map((item) => (
-                    <div key={item.call} className={item.valid ? 'ok' : 'bad'}>
-                      <code title={item.call}>{item.call}</code>
-                      <span>→</span>
-                      <strong>{item.valid ? item.value : t('overflow', 'taşma')}</strong>
-                    </div>
-                  ))}
-                </div>
-              )
-            : !edited && <Boundary key={example} example={example} tr={tr} />}
-        </section>
-        <div className="desk">
+        <div className={'desk' + (interactive ? ' interactive' : '')}>
           <Editor
             tr={tr}
             docs={docs}
@@ -347,6 +357,28 @@ function App() {
             }}
             change={change}
           />
+          {interactive && (
+            <div className="inspector">
+              {parsed?.scale ? (
+                <InputRange key={draft} scale={parsed.scale} tr={tr} />
+              ) : (
+                <div className="advice" role="status">
+                  <strong>{t('Check your input', 'Girdiyi kontrol edin')}</strong>
+                  <p>{parsed?.error}</p>
+                  <button
+                    className="inline"
+                    onClick={() => {
+                      open(3)
+                      setDraft(samples[2]!.code)
+                      clear()
+                    }}
+                  >
+                    {t('Restore example', 'Örneği geri yükle')} ↗
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <aside>
             <section className="panel verify">
               <div className="sectionTitle">
@@ -360,21 +392,14 @@ function App() {
                       : l.status[state]}
                 </span>
               </div>
+              {!interactive && !edited && <Boundary key={example} example={example} tr={tr} />}
               {parsed?.error ? (
-                <div className="advice" role="status">
-                  <strong>{t('Check your input', 'Girdiyi kontrol edin')}</strong>
-                  {parsed.error}
-                  <button
-                    className="inline"
-                    onClick={() => {
-                      open(3)
-                      setDraft(samples[2]!.code)
-                      clear()
-                    }}
-                  >
-                    {t('Restore example', 'Örneği geri yükle')} ↗
-                  </button>
-                </div>
+                <p className="advice">
+                  {t(
+                    'Use one or two parameters of the same type (u8, u16 or u32).',
+                    'Aynı tipte bir veya iki parametre kullanın (u8, u16 veya u32).',
+                  )}
+                </p>
               ) : rust ? (
                 <div className="advice">
                   <strong>{t('Generate a Rattle contract', 'Rattle kontratı üretin')}</strong>
@@ -434,106 +459,140 @@ function App() {
                   })}
                 </div>
               )}
-              {parsed?.mapping && (
+              {tab === 0 && parsed?.mapping && (
                 <p className="mapping">
                   {t('Rattle parameters', 'Rattle parametreleri')} · {parsed.mapping}
                 </p>
               )}
-              <button className="primary" disabled={cannotRun} ref={submit} onClick={action}>
-                {busy ? (
-                  <LoaderCircle className="animate-spin" size={18} />
-                ) : rust ? (
-                  <CodeXml size={20} />
-                ) : (
-                  <Play size={16} fill="currentColor" />
-                )}
-                {launchLabel}
-                <kbd>{mac ? '⌘' : 'Ctrl'} ↵</kbd>
-              </button>
-              <ol className="pipeline" aria-label={t('Progress', 'İlerleme')}>
-                {names.map((label, i) => {
-                  const done = !rust && i < stage,
-                    active = busy && i === stage,
-                    failed = state === 'failure' && i === stage
-                  return (
-                    <li
-                      key={label}
-                      className={done ? 'ok' : failed ? 'bad' : active ? 'active' : ''}
-                      aria-current={active ? 'step' : undefined}
-                    >
-                      <span>
-                        {done ? (
-                          <Check size={13} strokeWidth={3} />
-                        ) : failed ? (
-                          <X size={13} />
-                        ) : active ? (
-                          <LoaderCircle size={13} className="animate-spin" />
-                        ) : (
-                          i + 1
-                        )}
-                      </span>
-                      {label}
-                    </li>
-                  )
-                })}
-              </ol>
-            </section>
-            <section className="panel terminal">
-              <div className="sectionTitle">
-                <h2>
-                  <SquareTerminal size={17} />
-                  {t('Output', 'Çıktı')}
-                </h2>
-                {duration !== undefined && (
-                  <small>
-                    {duration.toFixed(2)} {t('s', 'sn')}
-                  </small>
-                )}
-                {log && (
-                  <CopyButton text={log} label={t('Copy output', 'Çıktıyı kopyala')} tr={tr} />
-                )}
+              <div className="run">
+                <button className="primary" disabled={cannotRun} ref={submit} onClick={action}>
+                  {busy ? (
+                    <LoaderCircle className="animate-spin" size={18} />
+                  ) : rust ? (
+                    <CodeXml size={20} />
+                  ) : (
+                    <Play size={16} fill="currentColor" />
+                  )}
+                  {launchLabel}
+                  <kbd>{mac ? '⌘' : 'Ctrl'} ↵</kbd>
+                </button>
+                <ol className="pipeline" aria-label={t('Progress', 'İlerleme')}>
+                  {names.map((label, i) => {
+                    const done = !rust && i < stage,
+                      active = busy && i === stage,
+                      failed = state === 'failure' && i === stage
+                    return (
+                      <li
+                        key={label}
+                        className={done ? 'ok' : failed ? 'bad' : active ? 'active' : ''}
+                        aria-current={active ? 'step' : undefined}
+                      >
+                        <span>
+                          {done ? (
+                            <Check size={13} strokeWidth={3} />
+                          ) : failed ? (
+                            <X size={13} />
+                          ) : active ? (
+                            <LoaderCircle size={13} className="animate-spin" />
+                          ) : (
+                            i + 1
+                          )}
+                        </span>
+                        {label}
+                      </li>
+                    )
+                  })}
+                </ol>
               </div>
-              <pre role="log" aria-live="polite" ref={output} className={`log ${state}`}>
-                {log || (
-                  <>
-                    <span className="prompt">❯ </span>
-                    {busy ? t('Waiting for a response…', 'Yanıt bekleniyor…') : message}
-                    <span className="cursor" />
-                  </>
-                )}
-              </pre>
             </section>
+            {(busy || log) && (
+              <section className="panel terminal">
+                <div className="sectionTitle">
+                  <h2>
+                    <SquareTerminal size={17} />
+                    {t('Output', 'Çıktı')}
+                  </h2>
+                  {duration !== undefined && (
+                    <small>
+                      {duration.toFixed(2)} {t('s', 'sn')}
+                    </small>
+                  )}
+                  {log && (
+                    <CopyButton text={log} label={t('Copy output', 'Çıktıyı kopyala')} tr={tr} />
+                  )}
+                </div>
+                <pre role="log" aria-live="polite" ref={output} className={`log ${state}`}>
+                  {log || (
+                    <>
+                      <span className="prompt">❯ </span>
+                      {busy ? t('Waiting for a response…', 'Yanıt bekleniyor…') : message}
+                      <span className="cursor" />
+                    </>
+                  )}
+                </pre>
+              </section>
+            )}
           </aside>
         </div>
         {interactive && (
-          <p className="scope">
-            {t(
-              'AnTT checks the generated Rattle contract. Rust compilation and equivalence are outside this check. Only the operation, type and operands are sent.',
-              'AnTT üretilen Rattle kontratını denetler. Rust derlemesi ve iki dilin eşdeğerliği kapsam dışıdır. Yalnızca işlem, tip ve işlenenler sunucuya gönderilir.',
-            )}
-          </p>
+          <div className="notes">
+            <details>
+              <summary>{t('What can I paste?', 'Hangi kodları yapıştırabilirim?')}</summary>
+              <p>
+                {t(
+                  'Use one function with one or two parameters. All parameters and the return value must have the same type (u8, u16 or u32). Use every parameter and one operation. Decimal constants are supported.',
+                  'Bir veya iki parametreli tek fonksiyon girin. Tüm parametreler ve sonuç aynı tipte olmalı (u8, u16 veya u32). Her parametreyi ve tek bir işlemi kullanın. Ondalık sabitler desteklenir.',
+                )}
+              </p>
+            </details>
+            <details>
+              <summary>{t('What does the proof cover?', 'İspat neyi kapsıyor?')}</summary>
+              <p>
+                {t(
+                  'The slider tries individual inputs. AnTT checks the generated Rattle function for all inputs that satisfy the precondition. This does not establish equivalence with Rust or check every caller.',
+                  'Kaydırıcı tek tek girdileri dener. AnTT, üretilen Rattle fonksiyonunu önkoşulu sağlayan bütün girdiler için denetler. Rust ile eşdeğerlik ve fonksiyonu çağıran kod kapsam dışıdır.',
+                )}
+              </p>
+            </details>
+            <details>
+              <summary>{t('What goes to the server?', 'Sunucuya hangi veriler gidiyor?')}</summary>
+              <p>
+                {t(
+                  'The Rust editor parses your code in this browser. Verification sends the type, operation and operands, including constants. Function and variable names stay in your browser.',
+                  'Rust kodu tarayıcıda çözümlenir. Doğrulama sırasında sunucuya işlem, tip ve sabitler dahil işlenenler gönderilir. Fonksiyon ve değişken adları tarayıcıda kalır.',
+                )}
+              </p>
+            </details>
+          </div>
         )}
         <div className="environment">
-          <div>
-            <Cpu /> x86-64 Linux
-          </div>
-          <div>
-            <HardDrive />4 GiB
-          </div>
-          <div>
-            <Timer />
+          <span>
+            x86-64 Linux · 4 GiB ·{' '}
             {publicDemo ? t('10 s per attempt', 'Deneme başına 10 sn') : t('10 s', '10 sn')}
-          </div>
-          <button className="inline mobile" onClick={() => help.current?.showModal()}>
-            {t('Run locally', 'Yerelde çalıştır')}
-            <ArrowUpRight size={15} />
+          </span>
+          <button className="inline" onClick={() => help.current?.showModal()}>
+            {t('Run locally', 'Yerelde çalıştır')} <ArrowUpRight size={14} />
           </button>
         </div>
-        <footer>
-          <CircleAlert size={15} />
-          {l.note}
-        </footer>
       </main>
+      <footer>
+        <div className="wrap">
+          <p>
+            <CircleAlert size={15} />
+            {l.note}
+          </p>
+          <div className="footerLinks">
+            <a href={home}>Hasan Yahşi ↗</a>
+            <a href={guide} target="_blank" rel="noreferrer">
+              {t('Language guide', 'Dil rehberi')} ↗
+            </a>
+            <a href={repo + '/issues'} target="_blank" rel="noreferrer">
+              {t('Report an issue', 'Sorun bildir')} ↗
+            </a>
+            <a href={repo + '/blob/main/LICENSE'}>Apache 2.0</a>
+          </div>
+        </div>
+      </footer>
       <dialog ref={help} aria-labelledby="instructions">
         <div className="sectionTitle">
           <h2 id="instructions">{t('Run locally', 'Yerelde çalıştır')}</h2>

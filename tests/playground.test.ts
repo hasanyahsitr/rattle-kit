@@ -99,6 +99,25 @@ test('boundary inputs match the selected operation, width and parameter order', 
   }
   assert.ok(parseRust('fn zero(x:u32)->u32{x-x}', true).cases?.every((c) => c.valid))
 })
+test('input scale agrees with every u8 value for increasing, decreasing and constant expressions', () => {
+  for (const expr of ['x+x', 'x*x', 'x-13', '150-x', 'x*0', 'x-x', 'x+255', 'x*255']) {
+    const { scale } = parseRust('fn demo(x:u8)->u8{' + expr + '}', false)
+    assert.ok(scale)
+    for (let x = 0; x <= 255; x++) {
+      assert.equal(scale.at(x).valid, x >= scale.minSafe && x <= scale.maxSafe, expr + ' at ' + x)
+    }
+  }
+})
+test('input scale keeps the selected parameter and full precision for u32', () => {
+  const { scale } = parseRust('fn price(qty:u32,rate:u32)->u32{rate*qty}', true)
+  assert.ok(scale)
+  assert.equal(scale.variable, 'rate')
+  assert.equal(scale.fixed, 'qty = 2')
+  assert.equal(scale.at(5).call, 'price(2, 5)')
+  assert.equal(scale.maxSafe, 2147483647)
+  const square = parseRust('fn square(x:u32)->u32{x*x}', true).scale!
+  assert.equal(square.at(square.max).value, '18446744065119617025')
+})
 test('unsupported Rust never produces a proof request', () => {
   for (const rust of [
     'fn f(x:u8)->u8{x+x;}',

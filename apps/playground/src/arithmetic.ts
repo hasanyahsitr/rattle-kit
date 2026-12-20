@@ -32,6 +32,7 @@ export function parseRust(input: string, tr: boolean) {
     return {
       error,
       cases: undefined,
+      scale: undefined,
       arithmetic: undefined,
       pre: undefined,
       post: undefined,
@@ -129,9 +130,11 @@ export function parseRust(input: string, tr: boolean) {
     expression +
     t(' without overflow.', ' değerine taşma olmadan eşittir.')
   const mapping = used.map((n, i) => n + ' → ' + (i === 0 ? 'a' : 'b')).join(', ')
+  const scale = inputScale(arithmetic, match[1]!, names[0] !== used[0], used)
   return {
     error: undefined,
-    cases: boundaryCases(arithmetic, match[1]!, names[0] !== used[0]),
+    scale,
+    cases: scale.cases,
     arithmetic,
     pre,
     post,
@@ -140,7 +143,12 @@ export function parseRust(input: string, tr: boolean) {
   } as const
 }
 // Concrete boundary examples use mathematical integers. They never set proof status.
-function boundaryCases({ left, right, width, op }: Arithmetic, name: string, reversed: boolean) {
+function inputScale(
+  { left, right, width, op }: Arithmetic,
+  name: string,
+  reversed: boolean,
+  used: string[],
+) {
   const max = 2 ** width - 1
   const b = op === '*' ? 2 : 1
   function at(a: number) {
@@ -149,6 +157,7 @@ function boundaryCases({ left, right, width, op }: Arithmetic, name: string, rev
     const result = op === '+' ? x + y : op === '-' ? x - y : x * y
     const args = right !== 'b' ? [a] : reversed ? [b, a] : [a, b]
     return {
+      input: a,
       call: name + '(' + args.join(', ') + ')',
       value: result.toString(),
       valid: result >= 0n && result <= BigInt(max),
@@ -158,11 +167,24 @@ function boundaryCases({ left, right, width, op }: Arithmetic, name: string, rev
   let lo = 0,
     hi = max
   const startsValid = at(lo).valid
-  if (startsValid === at(hi).valid) return [at(lo), at(hi)]
+  const info = {
+    max,
+    at,
+    width,
+    variable: used[0]!,
+    fixed: used[1] ? used[1] + ' = ' + b : undefined,
+  }
+  if (startsValid === at(hi).valid)
+    return { ...info, cases: [at(lo), at(hi)], minSafe: 0, maxSafe: max }
   while (hi - lo > 1) {
     const mid = Math.floor((lo + hi) / 2)
     if (at(mid).valid === startsValid) lo = mid
     else hi = mid
   }
-  return startsValid ? [at(lo), at(hi)] : [at(hi), at(lo)]
+  return {
+    ...info,
+    cases: startsValid ? [at(lo), at(hi)] : [at(hi), at(lo)],
+    minSafe: startsValid ? 0 : hi,
+    maxSafe: startsValid ? lo : max,
+  }
 }

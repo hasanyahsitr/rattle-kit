@@ -3,6 +3,26 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  playground:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: VITE_PUBLIC_DEMO=1 npm run build
+      - run: node --import tsx --test tests/playground.layout.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playground-layout
+          path: apps/playground/dist/layout/*.png
+          retention-days: 3
   test:
     runs-on: ubuntu-24.04
     strategy:

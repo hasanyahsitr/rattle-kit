@@ -101,7 +101,7 @@ export function Editor({ line, tr, docs, tab, sample, busy, reset, open, change 
   const numbers = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLElement>(null)
   const interactive = publicDemo && sample === 2
-  const split = interactive && tab === 3 && !expanded
+  const input = interactive && tab === 3
   const locked = publicDemo && tab !== 3
   const raw = docs[tab]!
   const code = locked
@@ -172,33 +172,28 @@ export function Editor({ line, tr, docs, tab, sample, busy, reset, open, change 
       className={`panel codePanel ${expanded ? 'expanded' : ''}`}
       aria-label={t('Code editor', 'Kod düzenleyici')}
     >
-      <div className={split ? 'tools inputTools' : 'tools'}>
+      <div className="tools">
         <nav ref={tabs} aria-label={t('Files', 'Dosyalar')}>
-          {split ? (
-            <div className="sourceTitle">
-              <FileCode2 size={16} />
-              input.rs <span>{t('Edit or paste Rust', 'Rust kodu yapıştırın')}</span>
-            </div>
-          ) : (
-            (interactive ? [3, 0, 1, 2] : [0, 1, 2, 3]).map((i) =>
-              i === 3 && publicDemo && sample !== 2 ? null : (
-                <button
-                  key={i}
-                  disabled={busy}
-                  aria-pressed={i === tab}
-                  aria-label={files[i]}
-                  title={files[i]}
-                  onClick={() => open(i)}
-                >
-                  <FileCode2 size={15} className={`file file-${i}`} />
-                  <span>{files[i]}</span>
-                </button>
-              ),
-            )
+          {(interactive ? [3, 0, 1, 2] : [0, 1, 2, 3]).map((i) =>
+            i === 3 && publicDemo && sample !== 2 ? null : (
+              <button
+                key={i}
+                disabled={busy}
+                aria-pressed={i === tab}
+                aria-label={files[i]}
+                title={files[i]}
+                onClick={() => open(i)}
+              >
+                <FileCode2 size={15} className={`file file-${i}`} />
+                <span>
+                  {interactive ? ['Rattle', t('Specs', 'Koşullar'), 'AnTT', 'Rust'][i] : files[i]}
+                </span>
+              </button>
+            ),
           )}
         </nav>
         <div className="actions">
-          {split && (
+          {input && (
             <button
               className="clear"
               disabled={busy}
@@ -230,7 +225,7 @@ export function Editor({ line, tr, docs, tab, sample, busy, reset, open, change 
           </button>
         </div>
       </div>
-      <div className={split ? 'editor split' : 'editor'}>
+      <div className="editor">
         <div ref={numbers} className="numbers" aria-hidden>
           {rows.map((_, i) => (
             <div key={i} className={i + 1 === line ? 'target' : ''}>
@@ -273,49 +268,23 @@ export function Editor({ line, tr, docs, tab, sample, busy, reset, open, change 
           onChange={(e) => change(e.target.value)}
         />
       </div>
-      {split && (
-        <>
-          <div className="generated">
-            <button onClick={() => open(0)} disabled={busy || !docs[0]}>
-              src/lib.rt ↗
-            </button>
-            <span>{t('Generated Rattle', 'Üretilen Rattle')}</span>
-            {docs[0] && (
-              <CopyButton
-                tr={tr}
-                text={docs[0]}
-                label={t('Copy Rattle', 'Rattle kodunu kopyala')}
-              />
-            )}
-          </div>
-          <pre className="preview">
-            {docs[0]
-              ? highlight(docs[0])
-              : t(
-                  '// The Rattle contract will appear here.',
-                  '// Rattle kontratı burada görünecek.',
-                )}
-          </pre>
-        </>
-      )}
-      {!split && (
-        <div className="statusline">
-          <span className="language">
-            <i />
-            {tab === 3 ? 'Rust' : tab === 0 ? 'Rattle' : 'AnTT'}
+      <div className="statusline">
+        <span className="language">
+          <i />
+          {interactive ? files[tab] : tab === 3 ? 'Rust' : tab === 0 ? 'Rattle' : 'AnTT'}
+        </span>
+        {input && <span>{t('Editable', 'Düzenlenebilir')}</span>}
+        {locked && (
+          <span>
+            <LockKeyhole size={12} />
+            {t('Read only', 'Salt okunur')}
           </span>
-          {locked && (
-            <span>
-              <LockKeyhole size={12} />
-              {t('Read only', 'Salt okunur')}
-            </span>
-          )}
-          <span className="end">
-            {rows.length} {t(rows.length === 1 ? 'line' : 'lines', 'satır')}
-          </span>
-          <span>UTF-8</span>
-        </div>
-      )}
+        )}
+        <span className="end">
+          {rows.length} {t(rows.length === 1 ? 'line' : 'lines', 'satır')}
+        </span>
+        <span>UTF-8</span>
+      </div>
     </section>
   )
 }

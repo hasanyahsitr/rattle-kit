@@ -1,0 +1,58 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import express from 'express'
+
+// Exercise the built public bundle against a static server without a proof engine.
+test('public editor layouts and overflow feedback', async (t) => {
+  const root = 'apps/playground/dist'
+  await mkdir(root + '/layout', { recursive: true })
+  const server = express()
+    .use(express.static(root + '/public'))
+    .listen(0, '127.0.0.1')
+  t.after(() => {
+    server.close()
+  })
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  const browser = await chromium.launch({ channel: 'chrome' })
+  t.after(() => browser.close())
+  for (const [width, lang] of [
+    [1280, 'tr'],
+    [820, 'en'],
+    [390, 'en'],
+    [320, 'tr'],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } })
+    const errors: string[] = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    await page.goto('http://127.0.0.1:' + address.port + '/?lang=' + lang)
+    await page.locator('input[type=range]').waitFor({ timeout: 5000 })
+    await page.evaluate(() => document.fonts.ready.then(() => true))
+    await page.screenshot({ path: root + '/layout/' + width + '.png', fullPage: true })
+    const overflows = () =>
+      page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    assert.equal(await overflows(), false, 'page overflow at ' + width)
+    assert.equal(await page.locator('input[type=range]').inputValue(), '32767')
+    await page.locator('.numberControl button').last().click()
+    assert.match(await page.locator('output').innerText(), /65536 > 65535/)
+    await page.locator('.links button').last().click()
+    await page.reload()
+    await page.locator('input[type=range]').waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-tema'), 'koyu')
+    await page.locator('textarea').fill('fn inc(x:u8)->u8{x+1}')
+    assert.equal(await page.locator('input[type=range]').inputValue(), '254')
+    await page.locator('.contract button').first().click()
+    assert.equal(await page.locator('textarea').getAttribute('aria-label'), 'src/lib.rt')
+    await page.screenshot({ path: root + '/layout/dark-' + width + '.png', fullPage: true })
+    assert.equal(await overflows(), false)
+    await page.locator('.examples button').nth(1).click()
+    assert.ok(await page.locator('textarea').isVisible())
+    assert.equal(await overflows(), false)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})

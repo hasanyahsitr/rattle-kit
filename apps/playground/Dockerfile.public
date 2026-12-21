@@ -10,17 +10,23 @@ RUN npm ci --no-fund --no-audit && npm run build && npm prune --omit=dev
 
 FROM ${BOX} AS demo
 USER root
-# Each invocation runs in its own empty directory. Never reuse proof caches.
+# Rattle theorem --spec checks this crate's contracts in the theorem process.
+# Keep typing as a mandatory, independent check of the generated theorem.
 RUN install -d -m 0700 -o 10001 -g 10001 /opt/kit-runtime && \
-    sed -i '/^cd \/tmp$/d' /usr/local/bin/kit-run && \
+    grep -qF -- '--contracts /tmp/kit.contracts ' /opt/rattle/theorem.sh && \
+    sed -i 's|--contracts /tmp/kit\.contracts |--spec Lib.antt=kit/specs/Lib.antt |' /opt/rattle/theorem.sh && \
     sed -i -e 's|/tmp/kit\.|./kit.|g' \
            -e 's|/opt/rattle/|/opt/kit-runtime/|g' \
            -e 's|^exec rattle |exec /opt/kit-runtime/rattle |' /opt/rattle/*.sh && \
-    for step in contracts theorem typing; do \
-      grep -q '^exec /opt/kit-runtime/rattle ' "/opt/rattle/$step.sh" || exit 1; \
+    for step in theorem typing; do \
+      file="/opt/rattle/$step.sh"; \
+      grep -q "^exec /opt/kit-runtime/rattle $step " "$file" || exit 1; \
+      sed -E 's@ --(contracts|interface) [^ ]+/library/(os|access|global|alloc|heap|std)/[^ ]+@@g' "$file" > "/opt/rattle/$step-core.sh" || exit 1; \
+      grep -qF '/library/core/core.contracts' "/opt/rattle/$step-core.sh" || exit 1; \
     done
 COPY apps/playground/start-public.sh /usr/local/bin/kit-start
-RUN chmod 755 /usr/local/bin/kit-start
+COPY apps/playground/verify-public.sh /usr/local/bin/kit-verify
+RUN chmod 755 /usr/local/bin/kit-start /usr/local/bin/kit-verify
 COPY --from=builder /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY --from=builder /app/node_modules/ node_modules/

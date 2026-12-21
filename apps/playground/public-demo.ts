@@ -88,7 +88,9 @@ export async function checkPublicProof(
 async function prove(code: string, onData?: Parameters<Run>[2]) {
   const dir = await mkdtemp(join(tmpdir(), 'proof-'))
   try {
-    const child = spawn('timeout', ['-k', '1s', '10s', '/usr/local/bin/kit-run', 'verify'], {
+    // Only the Vec example uses std. No dependency flags come from the request.
+    const library = code === samples[0]!.code ? 'std' : 'core'
+    const child = spawn('timeout', ['-k', '1s', '10s', '/usr/local/bin/kit-verify', library], {
       cwd: dir,
       env: { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: dir, ANTT_CACHE_DIR: join(dir, 'cache') },
     })
@@ -104,7 +106,7 @@ async function prove(code: string, onData?: Parameters<Run>[2]) {
       child.on('error', reject)
       child.on('close', (status) => resolve(status ?? 124))
     })
-    child.stdin.end(Buffer.from(code).toString('base64') + '\n\n\n')
+    child.stdin.end(code)
     return report('verify', await result, output)
   } finally {
     await rm(dir, { recursive: true, force: true })

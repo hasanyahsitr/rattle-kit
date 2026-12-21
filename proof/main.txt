@@ -1,0 +1,28 @@
+fn main() {
+    let mut i: u32 = 0;
+    while i < 10000 {
+        let pair = divmod100(i);
+        println!("D {} {} {}", i, pair.0, pair.1);
+        i += 1;
+    }
+    let mut n: usize = 0;
+    while n <= 4096 {
+        println!("K {} {}", n, knots_len(n));
+        n += 1;
+    }
+    let limit: usize = 18446744073709551611;
+    println!("K {} {}", limit, knots_len(limit));
+    let mut j: u64 = 0;
+    while j <= 1024 {
+        let word = j * 4294967296 + (1024 - j);
+        println!("B {} {} {}", word, get_low(word), get_high(word));
+        j += 1;
+    }
+    let top: u64 = 18446744073709551615;
+    println!("B {} {} {}", top, get_low(top), get_high(top));
+    let mut x: u32 = 0;
+    while x <= 255 {
+        println!("F {} {}", x, half(x));
+        x += 1;
+    }
+}

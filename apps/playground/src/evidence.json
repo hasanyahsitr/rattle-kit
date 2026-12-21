@@ -1,0 +1,28 @@
+{
+  "cases": {
+    "divmod100": {
+      "rust": "fn divmod100(value: u32) -> (u32, u32) {\n    debug_assert!(value < 10_000);\n    const EXP: u32 = 19; // 19 is faster or equal to 12 even for 3 digits.\n    const SIG: u32 = (1 << EXP) / 100 + 1;\n    let div = (value * SIG) >> EXP; // value / 100\n    (div, value - div * 100)\n}",
+      "rattle": "#[total]\npub fn divmod100(value: u32) -> (u32, u32)\n    requires { (value < 10000) }\n    ensures { result.0 ≡ value / 100 }\n    ensures { result.1 ≡ value % 100 }\n{\n    let div = ((value * 5243) >> 19);\n    (div, (value - (div * 100)))\n}"
+    },
+    "knots_len": {
+      "rust": "const fn knots_len(control_points_len: usize) -> usize {\n        control_points_len + 4\n    }",
+      "rattle": "#[total]\npub fn knots_len(control_points_len: usize) -> usize\n    requires { control_points_len + 4 < 2 ^ usize_bits }\n    ensures { result ≡ control_points_len + 4 }\n{\n    (control_points_len + 4)\n}"
+    },
+    "get_low": {
+      "rust": "const fn get_low(value: u64) -> u32 {\n        // This will truncate to the lowest 32 bits\n        value as u32\n    }",
+      "rattle": "#[total]\npub fn get_low(value: u64) -> u32\n    ensures { result ≡ value % (2 ^ 32) }\n{\n    ((value % 4294967296) as u32)\n}"
+    },
+    "get_high": {
+      "rust": "const fn get_high(value: u64) -> u32 {\n        // This will discard the lowest 32 bits\n        (value >> u32::BITS) as u32\n    }",
+      "rattle": "#[total]\npub fn get_high(value: u64) -> u32\n    ensures { result ≡ value / (2 ^ 32) }\n{\n    (((value >> 32) % 4294967296) as u32)\n}"
+    }
+  },
+  "comparison": {
+    "bytes": 200329,
+    "rows": 15380,
+    "rustSha256": "80d24b83c44ac657ef34851534cd5c2f33b9b4a24d3c9ebc64406f0eec28883a",
+    "rattleSha256": "80d24b83c44ac657ef34851534cd5c2f33b9b4a24d3c9ebc64406f0eec28883a",
+    "oracleSha256": "80d24b83c44ac657ef34851534cd5c2f33b9b4a24d3c9ebc64406f0eec28883a",
+    "mismatches": 0
+  }
+}

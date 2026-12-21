@@ -20,6 +20,8 @@ import './style.css'
 import { samples } from './samples'
 import { CopyButton, Editor } from './Editor'
 import { Boundary } from './Boundary'
+import { ProofExplorer, ProofLink } from './ProofExplorer'
+import { selectedCase } from './evidence'
 import { getLang, labels, readProof, publicDemo, repo, errorText, type Status } from './session'
 
 const guide = 'https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md'
@@ -30,6 +32,15 @@ function initial(i: number) {
 }
 function App() {
   const [lang, setLang] = useState(getLang)
+  const [study, setStudy] = useState(() => selectedCase(location.hash))
+  useEffect(() => {
+    const navigate = () => {
+      setStudy(selectedCase(location.hash))
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
   const tr = lang === 'tr'
   const t = (en: string, tu: string) => (tr ? tu : en)
   const l = labels(tr)
@@ -87,8 +98,8 @@ function App() {
       : t('Ready to verify src/lib.rt', 'src/lib.rt doğrulamaya hazır')
   useEffect(() => {
     document.documentElement.lang = lang
-    document.title = l.title + ' · rattle-kit'
-  }, [lang, l.title])
+    document.title = (study ? study + ' · itoa & Bevy' : l.title) + ' · rattle-kit'
+  }, [lang, l.title, study])
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !help.current?.open) {
@@ -288,6 +299,7 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {study ? <ProofExplorer tr={tr} name={study} /> : <>
         <section className="intro">
           <h1>
             {interactive
@@ -319,6 +331,7 @@ function App() {
             </p>
           )}
         </section>
+        {publicDemo && <ProofLink tr={tr} />}
         <div className="examples" role="group" aria-label={t('Examples', 'Örnekler')}>
           {(publicDemo ? [2, 0, 1] : [0, 1, 2]).map((i) => (
             <button
@@ -574,6 +587,7 @@ function App() {
             {t('Run locally', 'Yerelde çalıştır')} <ArrowUpRight size={14} />
           </button>
         </div>
+        </>}
       </main>
       <footer>
         <div className="wrap">

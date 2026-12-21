@@ -52,6 +52,34 @@ test('public editor layouts and overflow feedback', async (t) => {
     await page.locator('.examples button').nth(1).click()
     assert.ok(await page.locator('textarea').isVisible())
     assert.equal(await overflows(), false)
+    await page.locator('.proofLink').click()
+    const input = page.locator('#caseValue')
+    await input.fill('9999')
+    assert.deepEqual(
+      await page.locator('.answer strong').allTextContents(),
+      Array(2).fill(lang === 'tr' ? '99 kalan 99' : '99 remainder 99'),
+    )
+    await input.fill('10000')
+    assert.equal(await page.locator('.answer').count(), 0)
+    await input.fill('100')
+    await page.locator('.fault input').check()
+    assert.match(await page.locator('.liveCheck .codePanel pre').innerText(), /5242/)
+    await page.screenshot({ path: root + '/layout/proofs-' + width + '.png', fullPage: true })
+    assert.equal(await overflows(), false)
+    for (const name of ['knots_len', 'get_low', 'get_high', 'divmod100']) {
+      await page.locator('a[href="#proofs/' + name + '"]').click()
+      await page.locator('a[aria-current="page"][href="#proofs/' + name + '"]').waitFor()
+      assert.equal(await page.locator('.compare').count(), 1)
+      await page.locator('.presets button').last().click()
+      if (name === 'knots_len')
+        assert.equal(
+          await page.locator('.answer strong').first().innerText(),
+          '18446744073709551615',
+        )
+      assert.equal(await overflows(), false)
+    }
+    await page.locator('.caseNav a').first().click()
+    await page.locator('textarea').waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }

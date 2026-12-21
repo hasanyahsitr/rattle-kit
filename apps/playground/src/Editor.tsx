@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { defaultProof, files, publicDemo } from './session'
 
-function highlight(code: string) {
+export function highlight(code: string) {
   return code
     .split(
       /(\/\/[^\n]*|-- [^\n]*|#\[.+?\]|\b(?:fn|pub|requires|ensures|let|if|else|use|from|return|usize|u\d+|Vec|result|length|\d+)\b|get_elem\?|[a-zA-Z_]\w*(?=\())/g,

@@ -18,6 +18,8 @@ jobs:
         run: |
           diff -u proof/result.json build/proof-*/result.json
           diff -u proof/lib.rt build/proof-*/lib.rt
+          python3 proof/web.py build/proof-*/
+          git diff --exit-code --stat -- apps/playground/public/results apps/playground/src/evidence.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -8,6 +8,8 @@ Run **Rattle and AnTT** from a prebuilt Linux image, check a proof from your edi
 
 ## Reproduce the itoa and Bevy proofs
 
+[Explore the recorded outputs and run AnTT in your browser](https://rattle.hasanyahsi.com/?lang=en#proofs). Pick any valid itoa input, inspect Bevy samples or change the multiplier to see AnTT reject a faulty implementation.
+
 The experimental [syn case study](proof/README.md) translates four selected Rust functions and checks their contracts with AnTT. The compiled Rust and Rattle versions of `itoa::divmod100` agreed on **all 10,000 valid inputs**. Three Bevy functions also passed their contracts and sampled runtime checks. The case study runs separately from the npm scanner.
 
 From this checkout on Linux x86-64 with AVX2, Python 3.10+ and Docker, run

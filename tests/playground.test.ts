@@ -25,6 +25,39 @@ test('interactive examples include the last legal input and first excluded input
 import { deterministic } from '../packages/core/convert.ts'
 import { report } from '../packages/core/runner.ts'
 import { readFile } from 'node:fs/promises'
+import { broken, cases, names, records, selectedCase } from '../apps/playground/src/evidence.ts'
+
+test('the study accepts only the exact reviewed programs, including the negative control', () => {
+  for (const code of [...names.map((n) => cases[n].rattle), broken]) {
+    const source = { code, specs: '', proofs: '' }
+    assert.equal(trustedExample(source), code)
+    assert.equal(trustedExample({ ...source, code: code + '!' }), undefined)
+    assert.equal(trustedExample({ ...source, proofs: '-- untrusted' }), undefined)
+  }
+  assert.equal(selectedCase('#proofs'), 'divmod100')
+  assert.equal(selectedCase('#proofs/get_low'), 'get_low')
+  assert.equal(selectedCase('#proofs/constructor'), undefined)
+  assert.match(broken, /value \* 5242/)
+})
+
+test('web traces match both pinned digests and contain every itoa input in order', async () => {
+  const read = async (lang: string) =>
+    new Uint8Array(await readFile('apps/playground/public/results/' + lang + '.txt')).buffer
+  const rust = await read('rust')
+  const rattle = await read('rattle')
+  const data = await records(rust, rattle)
+  assert.equal(data.D.length, 10000)
+  for (const [i, row] of data.D.entries()) {
+    assert.equal(row.input, String(i))
+    assert.deepEqual(row.rust, [String(Math.floor(i / 100)), String(i % 100)])
+    assert.deepEqual(row.rattle, row.rust)
+  }
+  assert.equal(data.K.length, 4098)
+  assert.equal(data.K.at(-1)?.rattle[0], '18446744073709551615')
+  assert.equal(data.B.length, 1026)
+  assert.equal(data.B.at(-1)?.input, '18446744073709551615')
+  await assert.rejects(records(rust, rattle.slice(1)), /Invalid trace/)
+})
 
 async function service(t: TestContext, limit = 10) {
   const server = api(async (mode, s, emit) => {

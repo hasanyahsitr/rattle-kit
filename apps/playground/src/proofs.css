@@ -1,0 +1,338 @@
+.proofLink,
+.caseNav,
+.caseNav a,
+.caseTabs,
+.caseTabs a,
+.pick,
+.presets,
+.match,
+.answer,
+.sourceBar,
+.fault {
+  display: flex;
+  align-items: center;
+}
+.proofLink {
+  margin: 17px 0 0;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--green);
+  width: fit-content;
+  line-height: 1.6;
+}
+.proofLink span {
+  color: var(--sub);
+  font-weight: 400;
+  border-left: 1px solid var(--hover);
+  padding-left: 10px;
+}
+.proofLink:hover {
+  color: var(--green);
+}
+.caseNav {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--sub);
+  font-size: 14px;
+}
+.caseNav a {
+  gap: 5px;
+}
+.proofs .intro {
+  margin: 25px 0 22px;
+}
+.proofs .intro p {
+  max-width: 81ch;
+}
+.caseTabs {
+  gap: 26px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.caseTabs a {
+  gap: 7px;
+  font: 500 13px var(--mono);
+  padding: 12px 0;
+  color: var(--sub);
+}
+.caseTabs a[aria-current] {
+  box-shadow: 0 2px var(--text);
+  color: var(--text);
+}
+.caseTabs span {
+  font:
+    14px 'Inter Variable',
+    sans-serif;
+}
+.study.desk {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr);
+  gap: 20px;
+}
+.compare.inspector {
+  align-self: start;
+  min-width: 0;
+  padding: 22px;
+}
+.match {
+  gap: 5px;
+  font: 12px var(--mono);
+  color: var(--green);
+  background: var(--yes);
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+.pick {
+  gap: 6px;
+  margin: 21px 0 8px;
+}
+.pick label {
+  font-size: 14px;
+  color: var(--sub);
+  margin-right: auto;
+}
+.pick input {
+  width: 98px;
+  font: 500 17px var(--mono);
+  border: 1px solid var(--hover);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+.pick button {
+  border: 1px solid var(--line);
+  height: 35px;
+  width: 35px;
+}
+.compare input[type='range'] {
+  display: block;
+  width: 100%;
+  accent-color: var(--green);
+  height: 30px;
+  cursor: pointer;
+}
+.presets {
+  gap: 6px;
+  margin: 5px 0 20px;
+}
+.presets button {
+  font: 12px var(--mono);
+  background: var(--soft);
+  border: 1px solid transparent;
+  color: var(--sub);
+  border-radius: 5px;
+  padding: 6px 10px;
+}
+.presets button:hover,
+.presets button[aria-pressed='true'] {
+  border-color: var(--hover);
+  color: var(--text);
+}
+.equation {
+  font: 550 clamp(17px, 2vw, 21px)/1.5 var(--mono);
+  padding: 14px 0;
+  text-align: center;
+  border-block: 1px solid var(--line);
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+.equation code {
+  display: block;
+  font: 14px var(--mono);
+  color: var(--sub);
+  margin-top: 7px;
+}
+.equation em {
+  font-style: normal;
+}
+.equation .chosen {
+  background: var(--yes);
+  color: var(--green);
+  font-weight: bold;
+}
+.answer {
+  font-size: 14px;
+  color: var(--sub);
+  padding: 9px 0;
+  gap: 8px;
+  justify-content: space-between;
+}
+.answer strong {
+  font: 500 14px var(--mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.compare p {
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 11px;
+}
+.compare p[role='alert'] {
+  color: var(--red);
+}
+.liveCheck {
+  min-width: 0;
+}
+.liveCheck .codePanel {
+  overflow: hidden;
+}
+.sourceBar {
+  gap: 2px;
+  padding: 0 6px;
+  border-bottom: 1px solid #303030;
+  color: #aaa;
+}
+.sourceBar button {
+  padding: 11px 13px;
+  font: 13px var(--mono);
+}
+.sourceBar button[aria-pressed='true'] {
+  color: white;
+  box-shadow: inset 0 -2px #ddd;
+}
+.sourceBar .actions {
+  margin-left: auto;
+}
+.liveCheck pre {
+  font: 12.5px/1.8 var(--mono);
+  padding: 16px;
+  overflow: auto;
+  tab-size: 4;
+}
+.liveCheck .codePanel pre {
+  min-height: 220px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.liveCheck .statusline a:hover {
+  color: #fff;
+}
+.liveCheck .require {
+  color: #c0e889;
+}
+.liveCheck .ensure {
+  color: #79cfc2;
+}
+.liveCheck .primary {
+  width: 100%;
+  margin-top: 14px;
+}
+.fault {
+  font-size: 13px;
+  gap: 7px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+.fault input {
+  accent-color: var(--text);
+  width: 16px;
+  height: 16px;
+}
+.fault code {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--sub);
+}
+.verdict:not(:empty) {
+  font-size: 14px;
+  margin-top: 10px;
+  color: var(--sub);
+}
+.verdict.pass:not(:empty) {
+  color: var(--green);
+}
+.verdict.rejected:not(:empty),
+.verdict.error:not(:empty) {
+  color: var(--red);
+}
+.liveCheck details pre {
+  max-height: 260px;
+  background: var(--soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.scope {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.scope p {
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 8px 0;
+}
+.scope .caseNav {
+  justify-content: start;
+  gap: 20px;
+  margin: 16px 0;
+  font-weight: 550;
+}
+.scope .command {
+  margin-bottom: 15px;
+}
+@media (max-width: 798px) {
+  .study.desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .caseTabs {
+    gap: 14px;
+    justify-content: space-between;
+  }
+  .caseTabs a {
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+  }
+  .compare.inspector {
+    padding: 16px;
+  }
+  .liveCheck .codePanel pre {
+    min-height: auto;
+  }
+}
+@media (max-width: 640px) {
+  .proofLink span {
+    display: none;
+  }
+  .caseTabs {
+    gap: 6px;
+  }
+  .caseTabs a,
+  .caseTabs span {
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  .compare h2 {
+    font-size: 14px;
+  }
+  .match {
+    font-size: 11px;
+    padding: 4px;
+  }
+  .proofs .intro {
+    margin: 18px 0 14px;
+  }
+  .liveCheck pre {
+    font-size: 12px;
+    padding: 13px;
+  }
+  .presets button {
+    padding: 6px 8px;
+  }
+}
+@media (max-width: 370px) {
+  .caseTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .caseTabs a {
+    flex-direction: row;
+    gap: 5px;
+    justify-content: center;
+  }
+  .compare .sectionTitle {
+    flex-wrap: wrap;
+  }
+}

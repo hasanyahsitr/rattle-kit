@@ -8,6 +8,7 @@ import { deterministic } from '../../packages/core/convert.ts'
 import type { Source } from '../../packages/core/crate.ts'
 import { report, type Report, type Run } from '../../packages/core/runner.ts'
 import { samples } from './src/samples.ts'
+import { cases, broken } from './src/evidence.ts'
 
 // No caller-supplied source, names, contracts or proofs are passed to the public runner.
 const scalar = z.number().int().nonnegative().max(4294967295)
@@ -37,7 +38,13 @@ export function runArithmetic(input: unknown, onData?: Parameters<Run>[2]) {
   return prove(renderArithmetic(checked.arithmetic), onData)
 }
 
-const examples = [samples[0]!.code, samples[1]!.code, deterministic(samples[2]!.code).code]
+const examples = [
+  samples[0]!.code,
+  samples[1]!.code,
+  deterministic(samples[2]!.code).code,
+  ...Object.values(cases).map((x) => x.rattle),
+  broken,
+]
 export function trustedExample(input: Source) {
   if (input.proofs || input.specs) return undefined
   return examples.find((code) => code === input.code)

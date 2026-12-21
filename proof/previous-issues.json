@@ -1,0 +1,20 @@
+[
+  "crates/bevy_asset/src/asset_changed.rs",
+  "crates/bevy_core_pipeline/src/skybox/mod.rs",
+  "crates/bevy_gizmos/src/lib.rs",
+  "crates/bevy_gizmos/src/retained.rs",
+  "crates/bevy_gltf/src/loader/mod.rs",
+  "crates/bevy_image/src/image.rs",
+  "crates/bevy_pbr/src/extended_material.rs",
+  "crates/bevy_pbr/src/render/mesh_view_bindings.rs",
+  "crates/bevy_reflect/src/path/mod.rs",
+  "crates/bevy_render/src/lib.rs",
+  "crates/bevy_ui/src/render/mod.rs",
+  "examples/2d/2d_shapes.rs",
+  "examples/3d/3d_shapes.rs",
+  "examples/3d/blend_modes.rs",
+  "examples/3d/motion_blur.rs",
+  "examples/3d/transmission.rs",
+  "examples/mobile/src/lib.rs",
+  "examples/window/custom_user_event.rs"
+]

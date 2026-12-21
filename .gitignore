@@ -8,3 +8,4 @@ __pycache__/
 *.tgz
 .wrangler/
 /examples/analysis/target/
+/tools/rattle-syn/target/

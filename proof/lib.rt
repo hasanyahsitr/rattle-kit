@@ -1,0 +1,43 @@
+#[total]
+pub fn divmod100(value: u32) -> (u32, u32)
+    requires { (value < 10000) }
+    ensures { result.0 ≡ value / 100 }
+    ensures { result.1 ≡ value % 100 }
+{
+    let div = ((value * 5243) >> 19);
+    (div, (value - (div * 100)))
+}
+
+#[total]
+pub fn knots_len(control_points_len: usize) -> usize
+    requires { control_points_len + 4 < 2 ^ usize_bits }
+    ensures { result ≡ control_points_len + 4 }
+{
+    (control_points_len + 4)
+}
+
+#[total]
+pub fn get_low(value: u64) -> u32
+    ensures { result ≡ value % (2 ^ 32) }
+{
+    ((value % 4294967296) as u32)
+}
+
+#[total]
+pub fn get_high(value: u64) -> u32
+    ensures { result ≡ value / (2 ^ 32) }
+{
+    (((value >> 32) % 4294967296) as u32)
+}
+
+#[total]
+pub fn half(x: u32) -> u32
+    ensures { result ≡ x / 2 }
+{
+    let a = (x >> 1);
+    if (x == 0) {
+    0
+} else { {
+    if x == 1 { 0 } else { a }
+} }
+}

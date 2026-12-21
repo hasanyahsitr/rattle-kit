@@ -6,6 +6,16 @@ Run **Rattle and AnTT** from a prebuilt Linux image, check a proof from your edi
 
 > **Research use only.** This independent project packages [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream has not audited the toolchain for security. Use trusted inputs on a disposable machine and read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). The public playground checks bundled examples and server-generated arithmetic contracts.
 
+## Reproduce the itoa and Bevy proofs
+
+The experimental [syn case study](proof/README.md) translates four selected Rust functions and checks their contracts with AnTT. The compiled Rust and Rattle versions of `itoa::divmod100` agreed on **all 10,000 valid inputs**. Three Bevy functions also passed their contracts and sampled runtime checks. The case study runs separately from the npm scanner.
+
+From this checkout on Linux x86-64 with AVX2, Python 3.10+ and Docker, run
+
+```sh
+python3 proof/run.py
+```
+
 ## Try your own Rust function
 
 Paste this into [Your Rust code](https://rattle.hasanyahsi.com/?lang=en) and click **Verify contract with AnTT**.

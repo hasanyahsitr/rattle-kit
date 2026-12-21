@@ -1,0 +1,117 @@
+{
+  "scans": {
+    "itoa": {
+      "declarations": 15,
+      "features": {
+        "const": 5,
+        "if": 7,
+        "let": 34,
+        "shift": 8,
+        "tuple": 6
+      },
+      "files": 4,
+      "lines": 582,
+      "scanIssues": 0
+    },
+    "bevy": {
+      "declarations": 18456,
+      "features": {
+        "const": 1632,
+        "if": 5773,
+        "let": 21293,
+        "match": 1680,
+        "shift": 112,
+        "tuple": 5079
+      },
+      "files": 1392,
+      "lines": 443663,
+      "scanIssues": 0
+    }
+  },
+  "cases": [
+    {
+      "file": "itoa/src/lib.rs",
+      "key": "divmod100",
+      "requires": [
+        "(value < 10000)"
+      ],
+      "ensures": [
+        "result.0 ≡ value / 100",
+        "result.1 ≡ value % 100"
+      ],
+      "line": 231
+    },
+    {
+      "file": "bevy/crates/bevy_math/src/cubic_splines/mod.rs",
+      "key": "CubicNurbs::knots_len",
+      "requires": [],
+      "domain": [
+        "control_points_len + 4 < 2 ^ usize_bits"
+      ],
+      "ensures": [
+        "result ≡ control_points_len + 4"
+      ],
+      "line": 747
+    },
+    {
+      "file": "bevy/crates/bevy_ecs/src/identifier/masks.rs",
+      "key": "IdentifierMask::get_low",
+      "requires": [],
+      "ensures": [
+        "result ≡ value % (2 ^ 32)"
+      ],
+      "line": 16
+    },
+    {
+      "file": "bevy/crates/bevy_ecs/src/identifier/masks.rs",
+      "key": "IdentifierMask::get_high",
+      "requires": [],
+      "ensures": [
+        "result ≡ value / (2 ^ 32)"
+      ],
+      "line": 23
+    },
+    {
+      "file": "engine/branch.rs",
+      "key": "half",
+      "requires": [],
+      "ensures": [
+        "result ≡ x / 2"
+      ],
+      "line": 1
+    }
+  ],
+  "proof": {
+    "contracts": true,
+    "theorem": true,
+    "typing": true,
+    "mutantRejected": true,
+    "librarySha256": "7e3027234e1c7b6032719c666535fb949c9cf0a17d7709b337951330a2ebdf21"
+  },
+  "comparison": {
+    "bytes": 200329,
+    "rows": 15380,
+    "rustSha256": "80d24b83c44ac657ef34851534cd5c2f33b9b4a24d3c9ebc64406f0eec28883a",
+    "rattleSha256": "80d24b83c44ac657ef34851534cd5c2f33b9b4a24d3c9ebc64406f0eec28883a",
+    "oracleSha256": "80d24b83c44ac657ef34851534cd5c2f33b9b4a24d3c9ebc64406f0eec28883a",
+    "mismatches": 0
+  },
+  "inputs": {
+    "bevy": [
+      "https://codeload.github.com/bevyengine/bevy/tar.gz/383b3510455c431f34cf3f2c6e3c2d40eddce744",
+      "dc265fe288b55ead76d8c80151af321609497eb4b6483bc1a22f67ade14d5ee5"
+    ],
+    "itoa": [
+      "https://static.crates.io/crates/itoa/itoa-1.0.19.crate",
+      "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+    ],
+    "rattle": [
+      "https://codeload.github.com/anthropics/rattle/tar.gz/3237c1496bb7566637d2bacf51c67d8c984d4e56",
+      "4e5d430bc3da0ac290af65d97899923e08cb2941e95258d198666c8b752446f0"
+    ]
+  },
+  "images": {
+    "rust": "rust:1.91.1-bookworm@sha256:c1e5f19e773b7878c3f7a805dd00a495e747acbdc76fb2337a4ebf0418896b33",
+    "rattle": "ghcr.io/hasanyahsitr/rattle-box@sha256:67ce40a16c8f4e2015020223368754c75166a855b6419ae0bf937064b7460c66"
+  }
+}

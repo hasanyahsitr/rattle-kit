@@ -1,0 +1,33 @@
+[
+  {
+    "file": "itoa/src/lib.rs",
+    "key": "divmod100",
+    "requires": ["(value < 10000)"],
+    "ensures": ["result.0 ≡ value / 100", "result.1 ≡ value % 100"]
+  },
+  {
+    "file": "bevy/crates/bevy_math/src/cubic_splines/mod.rs",
+    "key": "CubicNurbs::knots_len",
+    "requires": [],
+    "domain": ["control_points_len + 4 < 2 ^ usize_bits"],
+    "ensures": ["result ≡ control_points_len + 4"]
+  },
+  {
+    "file": "bevy/crates/bevy_ecs/src/identifier/masks.rs",
+    "key": "IdentifierMask::get_low",
+    "requires": [],
+    "ensures": ["result ≡ value % (2 ^ 32)"]
+  },
+  {
+    "file": "bevy/crates/bevy_ecs/src/identifier/masks.rs",
+    "key": "IdentifierMask::get_high",
+    "requires": [],
+    "ensures": ["result ≡ value / (2 ^ 32)"]
+  },
+  {
+    "file": "engine/branch.rs",
+    "key": "half",
+    "requires": [],
+    "ensures": ["result ≡ x / 2"]
+  }
+]

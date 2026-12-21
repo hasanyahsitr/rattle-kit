@@ -3,6 +3,27 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  proof:
+    # Use disposable, hosted runners for the pinned, trusted inputs.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 proof/test_run.py
+      - run: python3 proof/run.py
+      - name: Compare the regenerated report and the checked source
+        run: |
+          diff -u proof/result.json build/proof-*/result.json
+          diff -u proof/lib.rt build/proof-*/lib.rt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rust-rattle-evidence
+          path: build/proof-*/
+          retention-days: 14
   playground:
     runs-on: ubuntu-24.04
     timeout-minutes: 6

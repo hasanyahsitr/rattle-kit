@@ -5,9 +5,12 @@ export const names = ['divmod100', 'knots_len', 'get_low', 'get_high'] as const
 export type CaseName = (typeof names)[number]
 export const broken = cases.divmod100.rattle.replace('value * 5243', 'value * 5242')
 
-export function selectedCase(hash: string) {
+export function selectedCase(hash: string, path = '/') {
   if (hash === '#proofs') return names[0]
-  return names.find((name) => hash === '#proofs/' + name)
+  return (
+    names.find((name) => hash === '#proofs/' + name) ??
+    (path === '/proof' || path === '/proof/' ? names[0] : undefined)
+  )
 }
 
 export type Row = { input: string; rust: string[]; rattle: string[] }

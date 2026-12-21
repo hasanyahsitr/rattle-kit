@@ -1,8 +1,8 @@
 # Rust to Rattle on itoa and Bevy
 
-[Generated Rattle](lib.rt) · [Machine-readable result](result.json) · [Reviewed contracts](contracts.json) · [Rust frontend](../tools/rattle-syn/src)
+[Technical case study](../docs/itoa-bevy.md) · [Generated Rattle](lib.rt) · [Machine-readable result](result.json) · [Reviewed contracts](contracts.json) · [Rust frontend](../tools/rattle-syn/src)
 
-[Try the interactive comparison](https://rattle.hasanyahsi.com/?lang=en#proofs). The browser checks both recorded output files against their SHA-256 digests. The proof button runs AnTT again on a fixed, server-approved function. The faulty multiplier option checks a separate negative control and leaves the comparison data unchanged.
+[Try the interactive comparison](https://rattle.hasanyahsi.com/proof?lang=en). The browser checks both recorded output files against their SHA-256 digests. The proof button runs AnTT again on a fixed, server-approved function. The faulty multiplier option checks a separate negative control and leaves the comparison data unchanged.
 
 **Result.** AnTT checked four real functions and one synthetic branch fixture. Both compiled programs produced the same 200,329 bytes as the independent reference calculation across 15,380 rows. There were zero differences. The deliberately incorrect multiplier failed its proof.
 

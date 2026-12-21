@@ -1,22 +1,39 @@
 # rattle-kit
 
-Run **Rattle and AnTT** from a prebuilt Linux image, check a proof from your editor, or scan a Rust crate to see which functions the offline translator can handle.
+Run Rattle and AnTT without a compiler bootstrap. Check a contract in your browser, connect your editor through MCP, or reproduce proofs for four functions translated from Rust.
 
-[Check a Rust function in the browser](https://rattle.hasanyahsi.com) · [Docker image](https://github.com/users/hasanyahsitr/packages/container/package/rattle-box) · [Rust scanner](https://www.npmjs.com/package/rust2rattle) · [MCP server](https://www.npmjs.com/package/rattle-mcp) · [Test results](https://github.com/hasanyahsitr/rattle-kit/actions/workflows/check.yml)
+**[Try the live proof](https://rattle.hasanyahsi.com/proof?lang=en)** · [Read the technical case study](docs/itoa-bevy.md) · [Inspect the results](proof/result.json) · [GitHub Actions](https://github.com/hasanyahsitr/rattle-kit/actions/workflows/check.yml)
 
-> **Research use only.** This independent project packages [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream has not audited the toolchain for security. Use trusted inputs on a disposable machine and read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). The public playground checks bundled examples and server-generated arithmetic contracts.
+## Change one digit and watch a proof fail
 
-## Reproduce the itoa and Bevy proofs
+The `itoa` crate divides by 100 using a multiplication and a right shift. In the [interactive demo](https://rattle.hasanyahsi.com/proof?lang=en), enter **100** and run AnTT. Then select **Test a wrong multiplier in Rattle** and run it again.
 
-[Explore the recorded outputs and run AnTT in your browser](https://rattle.hasanyahsi.com/?lang=en#proofs). Pick any valid itoa input, inspect Bevy samples or change the multiplier to see AnTT reject a faulty implementation.
+| Multiplier | Quotient | Remainder | AnTT result |
+| ---: | ---: | ---: | --- |
+| 5,243 | 1 | 0 | Contract proved for every input from 0 through 9,999 |
+| 5,242 | 0 | 100 | Contract rejected with a counterexample at 100 |
 
-The experimental [syn case study](proof/README.md) translates four selected Rust functions and checks their contracts with AnTT. The compiled Rust and Rattle versions of `itoa::divmod100` agreed on **all 10,000 valid inputs**. Three Bevy functions also passed their contracts and sampled runtime checks. The case study runs separately from the npm scanner.
+The input selector reads recorded outputs from both compiled programs. The proof button starts a fresh AnTT check on the selected Rattle function.
 
-From this checkout on Linux x86-64 with AVX2, Python 3.10+ and Docker, run
+### What we measured in v0.3.0
+
+- **itoa** · Compiled Rust and Rattle agreed on all **10,000** valid inputs to `divmod100`.
+- **Bevy** · The `syn` frontend parsed all **1,392** Rust files. We selected three functions from 18,456 declarations, proved their Rattle contracts and compared sampled outputs.
+- **Cross-check** · Rust, Rattle and an independent Python calculation agreed on **15,380 rows**, including 256 synthetic cases. Changing the multiplier made the proof fail as expected.
+
+We wrote the contracts by hand. The experimental frontend extracts and translates the selected bodies automatically. The proofs cover the generated functions under their stated assumptions. The executable comparisons are tests. Neither entire Rust project has been formally verified.
+
+### Reproduce the itoa and Bevy proofs
+
+From a [v0.3.0 checkout](https://github.com/hasanyahsitr/rattle-kit/tree/v0.3.0) on Linux x86-64 with AVX2, Python 3.10+, Docker, Bash and GNU coreutils, run
 
 ```sh
 python3 proof/run.py
 ```
+
+[Reproduction guide](proof/README.md) · [Rust frontend](tools/rattle-syn) · [Generated Rattle](proof/lib.rt) · [Docker image](https://github.com/users/hasanyahsitr/packages/container/package/rattle-box) · [npm scanner](https://www.npmjs.com/package/rust2rattle) · [MCP server](https://www.npmjs.com/package/rattle-mcp)
+
+> **Research use only.** This independent project packages [Anthropic's Rattle research preview](https://github.com/anthropics/rattle). Upstream has not audited the toolchain for security. Use trusted inputs on a disposable machine and read the [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). The public playground accepts server-owned examples and bounded arithmetic requests.
 
 ## Try your own Rust function
 
@@ -30,9 +47,9 @@ At 254 the result is 255. At 255 the sum exceeds the range of a `u8`. The editor
 
 The public editor handles a single function with one or two parameters, all used, one shared type (`u8`, `u16`, `u32`) and one `+`, `-` or `*`. In-range decimal literals are allowed. Parsing occurs in the browser. Function and variable names stay local, but the operation, width and operands (including constants) go to the server when you verify. Keep private inputs local.
 
-## What can it verify today?
+## What can the published npm scanner translate?
 
-The Docker image and MCP server accept Rattle and AnTT directly. Starting with Rust adds a separate step. The offline translator currently handles standalone functions over same-type unsigned integers with one expression and at most one `+`, `-` or `*` operation.
+The v0.3.0 release is for the monorepo. The published `rust2rattle@0.2.0` package uses a different frontend from the `syn` experiment above. Its offline translator handles standalone functions over same-type unsigned integers with one expression and at most one `+`, `-` or `*` operation.
 
 We ran the published `rust2rattle@0.2.0` scanner on two crates from crates.io and a small [example crate](examples/analysis).
 
@@ -205,7 +222,7 @@ bash scripts/run-sandbox.sh antt < examples/Lib.antt
 
 Each invocation gets a non-root container with no network, no host mounts, a read-only root filesystem, a 512 MiB temporary filesystem, no Linux capabilities, two CPUs, 4 GiB memory, 64 PIDs and a ten-second timeout. The strict limits can reject valid programs. Upstream recommends 16 GiB for general use. Sandbox limits cannot remove known holes in the compiler or checker.
 
-`apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. The private Cloud Run configuration forwards verification to a trusted HTTPS Docker worker using a server-side secret. The public deployment accepts raw source only for three exact, server-owned examples. Its Rust editor sends a structured arithmetic request to the same endpoint. The server validates the width, operation and operands, then constructs a fresh Rattle module with fixed identifiers. Extra fields and user-written proofs are rejected. Never expose the Docker socket or run a public service accepting arbitrary code.
+`apps/playground` combines Vite, React, Tailwind and Express. `POST /api/verify` accepts JSON with `code` and optional `specs` and `proofs`. Request bodies are limited to 32 KiB, ten requests per minute per observed client address per process and two active checks per worker. Use `Accept: application/x-ndjson` for progress. `POST /api/convert` handles offline Rust. The private Cloud Run configuration forwards verification to a trusted HTTPS Docker worker using a server-side secret. The public deployment accepts raw source only when it matches a server-owned example, including the four case study functions and the faulty multiplier control. Its Rust editor sends a structured arithmetic request to the same endpoint. The server validates the width, operation and operands, then constructs a fresh Rattle module with fixed identifiers. Extra fields and user-written proofs are rejected. Never expose the Docker socket or run a public service accepting arbitrary code.
 
 Before serving requests, each public Cloud Run instance copies the pinned compiler and library files into its memory-backed filesystem and makes them read-only. This consumes about 1.2 GiB of the 4 GiB instance budget. Startup time is separate from proof time. Every request still runs all three verification stages with fresh sources, outputs and an empty proof cache. No proof results are reused.
 

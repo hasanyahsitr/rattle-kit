@@ -32,15 +32,26 @@ function initial(i: number) {
 }
 function App() {
   const [lang, setLang] = useState(getLang)
-  const [study, setStudy] = useState(() => selectedCase(location.hash))
+  const [study, setStudy] = useState(() => selectedCase(location.hash, location.pathname))
   useEffect(() => {
     const navigate = () => {
-      setStudy(selectedCase(location.hash))
+      setStudy(selectedCase(location.hash, location.pathname))
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', navigate)
-    return () => window.removeEventListener('hashchange', navigate)
+    window.addEventListener('popstate', navigate)
+    return () => {
+      window.removeEventListener('hashchange', navigate)
+      window.removeEventListener('popstate', navigate)
+    }
   }, [])
+  function visit(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    event.preventDefault()
+    history.pushState(null, '', event.currentTarget.href)
+    setStudy(selectedCase(location.hash, location.pathname))
+    window.scrollTo(0, 0)
+  }
   const tr = lang === 'tr'
   const t = (en: string, tu: string) => (tr ? tu : en)
   const l = labels(tr)
@@ -299,7 +310,7 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {study ? <ProofExplorer tr={tr} name={study} /> : <>
+        {study ? <ProofExplorer tr={tr} name={study} visit={visit} /> : <>
         <section className="intro">
           <h1>
             {interactive
@@ -331,7 +342,7 @@ function App() {
             </p>
           )}
         </section>
-        {publicDemo && <ProofLink tr={tr} />}
+        {publicDemo && <ProofLink tr={tr} visit={visit} />}
         <div className="examples" role="group" aria-label={t('Examples', 'Örnekler')}>
           {(publicDemo ? [2, 0, 1] : [0, 1, 2]).map((i) => (
             <button

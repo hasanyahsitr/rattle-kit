@@ -4,13 +4,14 @@ import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import express from 'express'
+import { site } from '../apps/playground/site.ts'
 
 // Exercise the built public bundle against a static server without a proof engine.
 test('public editor layouts and overflow feedback', async (t) => {
   const root = 'apps/playground/dist'
   await mkdir(root + '/layout', { recursive: true })
   const server = express()
-    .use(express.static(root + '/public'))
+    .use(site(root + '/public'))
     .listen(0, '127.0.0.1')
   t.after(() => {
     server.close()
@@ -53,6 +54,8 @@ test('public editor layouts and overflow feedback', async (t) => {
     assert.ok(await page.locator('textarea').isVisible())
     assert.equal(await overflows(), false)
     await page.locator('.proofLink').click()
+    assert.equal(new URL(page.url()).pathname, '/proof')
+    assert.equal(new URL(page.url()).searchParams.get('lang'), lang)
     const input = page.locator('#caseValue')
     await input.fill('9999')
     assert.deepEqual(
@@ -80,6 +83,21 @@ test('public editor layouts and overflow feedback', async (t) => {
     }
     await page.locator('.caseNav a').first().click()
     await page.locator('textarea').waitFor()
+    assert.equal(new URL(page.url()).pathname, '/')
+    await page.goBack()
+    await page.locator('#caseValue').waitFor()
+    await page.reload()
+    await page.locator('#caseValue').waitFor()
+    assert.equal(new URL(page.url()).pathname, '/proof')
+    assert.equal(await page.locator('html').getAttribute('lang'), lang)
+    const origin = new URL(page.url()).origin
+    const direct = await page.goto(origin + '/proof/')
+    assert.equal(direct?.status(), 200)
+    assert.equal(direct?.headers()['cache-control'], 'no-store')
+    await page.locator('#caseValue').waitFor()
+    await page.goto(origin + '/?lang=en#proofs/get_low')
+    await page.locator('a[aria-current="page"][href="#proofs/get_low"]').waitFor()
+    assert.equal((await page.request.get(origin + '/proof/unknown')).status(), 404)
     assert.deepEqual(errors, [])
     await page.close()
   }

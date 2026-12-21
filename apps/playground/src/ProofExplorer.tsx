@@ -38,9 +38,11 @@ const origins = {
 }
 const text = (tr: boolean) => (en: string, tu: string) => (tr ? tu : en)
 
-export function ProofLink({ tr }: { tr: boolean }) {
+type Navigation = { tr: boolean; visit: React.MouseEventHandler<HTMLAnchorElement> }
+
+export function ProofLink({ tr, visit }: Navigation) {
   return (
-    <a className="proofLink" href="#proofs">
+    <a className="proofLink" href={'/proof' + location.search} onClick={visit}>
       <FlaskConical size={16} />
       {tr ? 'itoa ve Bevy’yi deneyin' : 'Try itoa and Bevy'}
       <span>
@@ -308,7 +310,7 @@ function LiveCheck({ name, tr }: { name: CaseName; tr: boolean }) {
   )
 }
 
-export function ProofExplorer({ tr, name }: { tr: boolean; name: CaseName }) {
+export function ProofExplorer({ tr, name, visit }: Navigation & { name: CaseName }) {
   const t = text(tr)
   const [data, setData] = useState<Data>()
   const [error, setError] = useState(false)
@@ -350,7 +352,7 @@ export function ProofExplorer({ tr, name }: { tr: boolean; name: CaseName }) {
   return (
     <section className="proofs">
       <nav className="caseNav">
-        <a href="#">
+        <a href={'/' + location.search} onClick={visit}>
           <ArrowLeft size={15} />
           Playground
         </a>
@@ -409,6 +411,9 @@ export function ProofExplorer({ tr, name }: { tr: boolean; name: CaseName }) {
             </a>
             <a href="/results/rattle.txt" download>
               Rattle ↓
+            </a>
+            <a href={repo + '/blob/main/docs/itoa-bevy.md'}>
+              {t('Case study', 'Vaka çalışması (EN)')} ↗
             </a>
             <a href={repo + '/actions/workflows/check.yml'}>GitHub CI ↗</a>
           </div>
